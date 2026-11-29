@@ -1,3 +1,27 @@
+# [1.3.0](https://github.com/Hufe921/canvas-editor/compare/v1.2.0...v1.3.0) (2026-11-29)
+
+
+### Bug Fixes
+
+* correct date handling and optimize cascade evaluation ([a286a90](https://github.com/Hufe921/canvas-editor/commit/a286a908fe8c824997459649a7b3dfc375fcc1d4))
+* keep footnote rows that exactly fit the page bottom #1521 ([c356503](https://github.com/Hufe921/canvas-editor/commit/c356503c42cba5e3e112a40294a8047b64629013)), closes [#1521](https://github.com/Hufe921/canvas-editor/issues/1521)
+* preserve underline when updating control value #1530 ([a431eb0](https://github.com/Hufe921/canvas-editor/commit/a431eb008d119d4e35a9718b2ad4dde9b31d55ad)), closes [#1530](https://github.com/Hufe921/canvas-editor/issues/1530)
+
+
+### Features
+
+* add bidi text support #451 ([860459c](https://github.com/Hufe921/canvas-editor/commit/860459c90769e1fe7f1862ac25d281af5101189e)), closes [#451](https://github.com/Hufe921/canvas-editor/issues/451)
+* support context-based control rules #1529 ([b87c9e1](https://github.com/Hufe921/canvas-editor/commit/b87c9e1a2e9029ba5126b511f008874ef5034743)), closes [#1529](https://github.com/Hufe921/canvas-editor/issues/1529)
+* support image placeholder for controls #1528 ([11749a5](https://github.com/Hufe921/canvas-editor/commit/11749a55a41f7743a39b15fe95622720793a5a61)), closes [#1528](https://github.com/Hufe921/canvas-editor/issues/1528)
+* support image rotation and cropping #1523 ([d927998](https://github.com/Hufe921/canvas-editor/commit/d927998fc02041ee6ec153a43ee9d13014f4fbf2)), closes [#1523](https://github.com/Hufe921/canvas-editor/issues/1523)
+
+
+### Tests
+
+* fix backend interaction selector ([479d7b1](https://github.com/Hufe921/canvas-editor/commit/479d7b1e2fc6a1fdb4dd1d919395121c0eadc1a4))
+
+
+
 # [1.2.0](https://github.com/Hufe921/canvas-editor/compare/v1.1.0...v1.2.0) (2026-11-13)
 
 
