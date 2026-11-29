@@ -53,4 +53,20 @@ describe('CascadeManager', () => {
       warn.mockRestore()
     }
   })
+
+  it('重复执行时复用非法表达式的解析结果', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const data = buildData()
+      data[0].control!.cascade![0].expression = "getValue(@self) === '1'"
+      ctx = createTestEditor({ data: { header: [], main: data, footer: [] } })
+      expect(warn).toHaveBeenCalledTimes(1)
+
+      ctx.editor.command.executeUpdateRuleContext({ test: true })
+      ctx.editor.command.executeUpdateRuleContext({ test: false })
+      expect(warn).toHaveBeenCalledTimes(1)
+    } finally {
+      warn.mockRestore()
+    }
+  })
 })

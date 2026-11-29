@@ -29,7 +29,7 @@ type IEvalValue =
   | { kind: 'resolved'; value: IResolvedValue }
   | { kind: 'plain'; value: unknown }
 
-const DATE_REG = /^\d{4}-\d{2}-\d{2}/
+const DATE_REG = /^(\d{4})-(\d{2})-(\d{2})/
 
 // 空值判定：checkbox 看数组长度；select/radio 看 code；文本看 trim 后是否为空
 function isEmptyResolved(v: IResolvedValue): boolean {
@@ -61,15 +61,30 @@ function toPrimitive(v: IEvalValue): string | number | null {
 
 function toDateTimestamp(value: string | number | null): number | null {
   if (value === null) return null
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null
+  }
   if (value === 'today') {
     const now = new Date()
     return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
   }
-  if (typeof value === 'string' && DATE_REG.test(value)) {
-    const time = new Date(value).getTime()
-    return Number.isNaN(time) ? null : time
+  const match = DATE_REG.exec(value)
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(year, month - 1, day)
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null
   }
-  return null
+  // 日期按本地零点处理，与 today 保持一致；日期时间保留时间部分
+  if (value.length === 10) return date.getTime()
+  const time = new Date(value).getTime()
+  return Number.isNaN(time) ? null : time
 }
 
 // 比较运算的类型推导（按优先级）：
@@ -95,15 +110,18 @@ function compare(op: string, left: IEvalValue, right: IEvalValue): boolean {
   if (op === '==') return String(a) === String(b)
   if (op === '!=') return String(a) !== String(b)
   if (a === null || b === null) return false
-  // 日期比较：任一侧为日期语义
+  // 日期比较：任一侧为日期语义，日期字符串和时间戳可在任意一侧
   const leftIsDate =
     (left.kind === 'resolved' && left.value.isDate) ||
+    a === 'today' ||
+    (typeof a === 'string' && DATE_REG.test(a))
+  const rightIsDate =
+    (right.kind === 'resolved' && right.value.isDate) ||
     b === 'today' ||
     (typeof b === 'string' && DATE_REG.test(b))
-  if (leftIsDate) {
+  if (leftIsDate || rightIsDate) {
     const timeA = toDateTimestamp(a)
-    const timeB =
-      typeof b === 'number' && Number.isFinite(b) ? b : toDateTimestamp(b)
+    const timeB = toDateTimestamp(b)
     if (timeA === null || timeB === null) return false
     return compareNumber(op, timeA, timeB)
   }

@@ -95,6 +95,30 @@ describe('表达式 evaluator', () => {
     ).toBe(true)
   })
 
+  it('日期与时间戳支持双向比较', () => {
+    const values = {
+      future: { text: '2999-01-01', isDate: true },
+      past: { text: '2000-01-01', isDate: true }
+    }
+    expect(run("now() < getValue('future')", values)).toBe(true)
+    expect(run("now() > getValue('past')", values)).toBe(true)
+    expect(run("'2999-01-01' > now()", {})).toBe(true)
+    expect(run("'2000-01-01' < now()", {})).toBe(true)
+    expect(runValue("datediff(now(), '2000-01-01')", {})).toBeGreaterThan(0)
+    expect(runValue('datediff(86400000, 0)', {})).toBe(1)
+  })
+
+  it('非法日历日期返回 null 或不成立', () => {
+    expect(runValue("datediff('2024-02-30', '2024-01-01')", {})).toBeNull()
+    expect(runValue("datediff('2023-02-29', '2023-01-01')", {})).toBeNull()
+    expect(
+      run("getValue('d') > '2024-02-30'", {
+        d: { text: '2024-03-01', isDate: true }
+      })
+    ).toBe(false)
+    expect(runValue("datediff('2024-02-29', '2024-02-01')", {})).toBe(28)
+  })
+
   it('getValue 之间比较', () => {
     const values = {
       discharge: { text: '2024-05-01', isDate: true },
