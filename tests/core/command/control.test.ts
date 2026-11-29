@@ -4,6 +4,7 @@ import {
   ControlType
 } from '../../../src/editor/dataset/enum/Control'
 import { ElementType } from '../../../src/editor/dataset/enum/Element'
+import { TextDecorationStyle } from '../../../src/editor/dataset/enum/Text'
 import { Draw } from '../../../src/editor/core/draw/Draw'
 import { EventBus } from '../../../src/editor/core/event/eventbus/EventBus'
 import { Listener } from '../../../src/editor/core/listener/Listener'
@@ -342,5 +343,45 @@ describe('控件命令', () => {
     expect(draw.getValue().data.main[0].control?.value).toEqual([])
 
     container.parentNode?.removeChild(container)
+  })
+
+  it('列举型控件选择值后保留下划线（issue #1530）', () => {
+    ctx = createTestEditor({
+      data: [
+        {
+          type: ElementType.CONTROL,
+          value: '',
+          control: {
+            conceptId: 'underline-select',
+            type: ControlType.SELECT,
+            value: null,
+            placeholder: '有无',
+            valueSets: [
+              { value: '有', code: '1' },
+              { value: '无', code: '0' }
+            ]
+          }
+        }
+      ]
+    })
+
+    ctx.editor.command.executeSetRange(0, 2)
+    ctx.editor.command.executeUnderline({
+      style: TextDecorationStyle.WAVY
+    })
+    ctx.editor.command.executeSetControlValue({
+      conceptId: 'underline-select',
+      value: '1'
+    })
+
+    const control = ctx.editor.command.getValue().data.main[0].control
+
+    expect(control?.value?.[0]).toMatchObject({
+      value: '有',
+      underline: true,
+      textDecoration: {
+        style: TextDecorationStyle.WAVY
+      }
+    })
   })
 })

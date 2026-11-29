@@ -183,7 +183,9 @@ export const CONTROL_STYLE_ATTR: Array<keyof IControlStyle> = [
   'bold',
   'highlight',
   'italic',
-  'strikeout'
+  'underline',
+  'strikeout',
+  'textDecoration'
 ]
 
 export const AREA_CONTEXT_ATTR: Array<keyof IElement> = ['areaId', 'area']
