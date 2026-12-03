@@ -352,7 +352,7 @@ Developer integration, extension mechanisms, and runtime capabilities.
 ### Internationalization
 
 <div class="feat">
-  <div class="it"><b>Multi-language</b><span>Built-in zh-CN / en, extendable to other languages</span></div>
+  <div class="it"><b>Multi-language</b><span>Built-in zh-CN / en / ar (UI labels), extendable to other languages</span></div>
   <div class="it"><b>Message override</b><span>Override built-in messages like validation</span></div>
 </div>
 

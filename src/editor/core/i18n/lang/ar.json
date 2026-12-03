@@ -1,0 +1,134 @@
+{
+  "contextmenu": {
+    "global": {
+      "cut": "قص",
+      "copy": "نسخ",
+      "paste": "لصق",
+      "selectAll": "تحديد الكل",
+      "print": "طباعة"
+    },
+    "control": {
+      "delete": "حذف عنصر التحكم"
+    },
+    "hyperlink": {
+      "delete": "حذف الارتباط التشعبي",
+      "cancel": "إزالة الارتباط التشعبي",
+      "edit": "تعديل الارتباط التشعبي"
+    },
+    "image": {
+      "change": "تغيير الصورة",
+      "saveAs": "حفظ كصورة",
+      "textWrap": "التفاف النص",
+      "textWrapType": {
+        "embed": "صورة مضمّنة",
+        "upDown": "أعلى وأسفل",
+        "surround": "حول النص",
+        "floatTop": "صورة عائمة فوق النص",
+        "floatBottom": "صورة عائمة أسفل النص"
+      }
+    },
+    "table": {
+      "insertRowCol": "إدراج صفوف وأعمدة",
+      "insertTopRow": "إدراج صف فوق الصف الحالي",
+      "insertBottomRow": "إدراج صف تحت الصف الحالي",
+      "insertLeftCol": "إدراج عمود واحد على اليسار",
+      "insertRightCol": "إدراج عمود واحد على اليمين",
+      "deleteRowCol": "حذف صفوف وأعمدة",
+      "deleteRow": "حذف صف واحد",
+      "deleteCol": "حذف عمود واحد",
+      "deleteTable": "حذف الجدول",
+      "mergeCell": "دمج الخلايا",
+      "mergeCancelCell": "إلغاء دمج الخلايا",
+      "autoFitToContent": "ملاءمة تلقائية للمحتوى",
+      "autoFitToPage": "ملاءمة تلقائية لعرض الصفحة",
+      "verticalAlign": "المحاذاة الرأسية",
+      "verticalAlignTop": "أعلى",
+      "verticalAlignMiddle": "وسط",
+      "verticalAlignBottom": "أسفل",
+      "border": "حدود الجدول",
+      "borderAll": "الكل",
+      "borderEmpty": "بلا حدود",
+      "borderDash": "متقطعة",
+      "borderExternal": "خارجية",
+      "borderInternal": "داخلية",
+      "borderTd": "حدود الخلية",
+      "borderTdTop": "أعلى",
+      "borderTdRight": "يمين",
+      "borderTdBottom": "أسفل",
+      "borderTdLeft": "يسار",
+      "borderTdForward": "قطر مائل /",
+      "borderTdBack": "قطر مائل \\"
+    }
+  },
+  "datePicker": {
+    "now": "الآن",
+    "confirm": "تأكيد",
+    "return": "رجوع",
+    "timeSelect": "تحديد الوقت",
+    "weeks": {
+      "sun": "أحد",
+      "mon": "إثنين",
+      "tue": "ثلاثاء",
+      "wed": "أربعاء",
+      "thu": "خميس",
+      "fri": "جمعة",
+      "sat": "سبت"
+    },
+    "year": " ",
+    "month": " ",
+    "months": {
+      "jan": "يناير",
+      "feb": "فبراير",
+      "mar": "مارس",
+      "apr": "أبريل",
+      "may": "مايو",
+      "jun": "يونيو",
+      "jul": "يوليو",
+      "aug": "أغسطس",
+      "sep": "سبتمبر",
+      "oct": "أكتوبر",
+      "nov": "نوفمبر",
+      "dec": "ديسمبر"
+    },
+    "hour": "الساعة",
+    "minute": "الدقيقة",
+    "second": "الثانية"
+  },
+  "frame": {
+    "header": "رأس الصفحة",
+    "footer": "تذييل الصفحة"
+  },
+  "pageBreak": {
+    "displayName": "فاصل صفحة"
+  },
+  "zone": {
+    "headerTip": "انقر نقرًا مزدوجًا لتحرير رأس الصفحة",
+    "footerTip": "انقر نقرًا مزدوجًا لتحرير تذييل الصفحة"
+  },
+  "accessibility": {
+    "selected": "المحدد: ",
+    "input": "الإدخال: "
+  },
+  "trace": {
+    "insert": "إدراج",
+    "delete": "حذف",
+    "author": "المؤلف",
+    "time": "الوقت",
+    "unknownAuthor": "غير معروف"
+  },
+  "validate": {
+    "required": "هذا الحقل مطلوب",
+    "minLength": "الحد الأدنى للطول هو {min}",
+    "maxLength": "الحد الأقصى للطول هو {max}",
+    "pattern": "تنسيق غير صالح",
+    "invalidNumber": "يرجى إدخال رقم صالح",
+    "min": "الحد الأدنى للقيمة هو {min}",
+    "max": "الحد الأقصى للقيمة هو {max}",
+    "integer": "يجب أن يكون عددًا صحيحًا",
+    "precision": "عدد الخانات العشرية لا يتجاوز {precision}",
+    "minDate": "لا يمكن أن يكون التاريخ أسبق من {date}",
+    "maxDate": "لا يمكن أن يكون التاريخ لاحقًا لـ {date}",
+    "minChecked": "الحد الأدنى لعدد العناصر المحددة هو {count}",
+    "maxChecked": "الحد الأقصى لعدد العناصر المحددة هو {count}"
+  }
+}

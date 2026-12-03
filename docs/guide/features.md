@@ -352,7 +352,7 @@ canvas-editor 提供完整的「类 Word」文档编辑能力,按使用场景分
 ### 国际化
 
 <div class="feat">
-  <div class="it"><b>多语言</b><span>内置简体中文 / 英文,扩展其他语言</span></div>
+  <div class="it"><b>多语言</b><span>内置简体中文 / 英文 / 阿拉伯语（界面文本），可扩展其他语言</span></div>
   <div class="it"><b>文案覆盖</b><span>覆盖校验等内置文案</span></div>
 </div>
 
