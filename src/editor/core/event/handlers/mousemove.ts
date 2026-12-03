@@ -90,6 +90,9 @@ export function mousemove(evt: MouseEvent, host: CanvasEvent) {
     isFootnote,
     footnoteId,
     footnoteValueIndex,
+    isTextBox,
+    textBoxId,
+    textBoxValueIndex,
     tdValueIndex,
     tdIndex,
     trIndex,
@@ -104,22 +107,28 @@ export function mousemove(evt: MouseEvent, host: CanvasEvent) {
     isTable: startIsTable,
     isFootnote: startIsFootnote,
     footnoteId: startFootnoteId,
+    isTextBox: startIsTextBox,
+    textBoxId: startTextBoxId,
     tdIndex: startTdIndex,
     trIndex: startTrIndex,
     tableId: startTableId
   } = host.mouseDownStartPosition
-  // 正文、脚注及不同脚注之间的数据下标不共享，禁止跨上下文选区
+  // 正文、文本框、脚注及各自之间的数据下标不共享，禁止跨上下文选区
   if (
+    !!startIsTextBox !== !!isTextBox ||
+    (isTextBox && startTextBoxId !== textBoxId) ||
     !!startIsFootnote !== !!isFootnote ||
     (isFootnote && startFootnoteId !== footnoteId)
   ) {
     return
   }
-  const endIndex = isFootnote
-    ? footnoteValueIndex!
-    : isTable
-      ? tdValueIndex!
-      : index
+  const endIndex = isTextBox
+    ? textBoxValueIndex!
+    : isFootnote
+      ? footnoteValueIndex!
+      : isTable
+        ? tdValueIndex!
+        : index
   // 判断是否是表格跨行/列
   const rangeManager = draw.getRange()
   if (

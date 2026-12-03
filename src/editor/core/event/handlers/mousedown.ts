@@ -142,6 +142,9 @@ export function mousedown(evt: MouseEvent, host: CanvasEvent) {
     isTable,
     isFootnote,
     footnoteValueIndex,
+    isTextBox,
+    isTextBoxObject,
+    textBoxValueIndex,
     tableId,
     trIndex,
     tdIndex,
@@ -150,11 +153,13 @@ export function mousedown(evt: MouseEvent, host: CanvasEvent) {
     hitLineStartIndex,
     bidiAffinity
   } = positionResult
-  const curIndex = isFootnote
-    ? footnoteValueIndex!
-    : isTable
-      ? tdValueIndex!
-      : index
+  const curIndex = isTextBox
+    ? textBoxValueIndex!
+    : isFootnote
+      ? footnoteValueIndex!
+      : isTable
+        ? tdValueIndex!
+        : index
   // 记录选区开始位置
   host.mouseDownStartPosition = {
     ...positionResult,
@@ -183,10 +188,20 @@ export function mousedown(evt: MouseEvent, host: CanvasEvent) {
         const newPositionContext = position.getPositionContext()
         const isFootnoteContext =
           newPositionContext.isFootnote || oldPositionContext.isFootnote
-        const isSameContext = isFootnoteContext
-          ? newPositionContext.footnoteId === oldPositionContext.footnoteId &&
-            !!newPositionContext.isFootnote === !!oldPositionContext.isFootnote
-          : newPositionContext.tdId === oldPositionContext.tdId
+        // 正文、文本框、脚注及各自之间的数据下标不共享，仅同上下文可扩选
+        const isTextBoxContext = !!(
+          newPositionContext.isTextBox || oldPositionContext.isTextBox
+        )
+        const isFootnoteSameContext =
+          newPositionContext.footnoteId === oldPositionContext.footnoteId &&
+          !!newPositionContext.isFootnote === !!oldPositionContext.isFootnote
+        const isSameContext = isTextBoxContext
+          ? !!newPositionContext.isTextBox &&
+            !!oldPositionContext.isTextBox &&
+            newPositionContext.index === oldPositionContext.index
+          : isFootnoteContext
+            ? isFootnoteSameContext
+            : newPositionContext.tdId === oldPositionContext.tdId
         if (isSameContext) {
           // 沿用原选区锚点：光标在选区结束位置时锚点为结束位置
           const oldCursorIndex = position.getCursorPosition()?.index
@@ -355,5 +370,10 @@ export function mousedown(evt: MouseEvent, host: CanvasEvent) {
   dateParticle.clearDatePicker()
   if (curElement.type === ElementType.DATE && !isReadonly) {
     dateParticle.renderDatePicker(curElement, positionList[curIndex])
+  }
+  // 选中文本框后可直接拖动，拖动期间不触发画布选区
+  if (isTextBoxObject && !isReadonly) {
+    host.isAllowSelection = false
+    draw.getTextBoxTool().startMove(evt)
   }
 }

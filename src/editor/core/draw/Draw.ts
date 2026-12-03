@@ -160,6 +160,8 @@ import { Magnifier } from './interactive/Magnifier'
 import { Accessibility } from '../accessibility/Accessibility'
 import { ParagraphDragParticle } from './particle/ParagraphDragParticle'
 import { Footnote } from './interactive/Footnote'
+import { TextBox } from './interactive/TextBox'
+import { TextBoxTool } from './interactive/TextBoxTool'
 
 export class Draw {
   private container: HTMLDivElement
@@ -240,6 +242,8 @@ export class Draw {
   private accessibility: Accessibility
   private paragraphDragParticle: ParagraphDragParticle
   private footnote: Footnote
+  private textBox: TextBox
+  private textBoxTool: TextBoxTool
 
   private LETTER_REG: RegExp
   private WORD_LIKE_REG: RegExp
@@ -366,6 +370,8 @@ export class Draw {
     this.accessibility = new Accessibility(this)
     this.paragraphDragParticle = new ParagraphDragParticle(this)
     this.footnote = new Footnote(this)
+    this.textBox = new TextBox(this)
+    this.textBoxTool = new TextBoxTool(this)
 
     const { letterClass } = options
     this.LETTER_REG = new RegExp(`[${letterClass.join('')}]`)
@@ -648,6 +654,15 @@ export class Draw {
 
   public getContextInnerWidth(): number {
     const positionContext = this.position.getPositionContext()
+    if (positionContext.isTextBox) {
+      const layout = this.textBox.getLayoutByContext(
+        this.getOriginalElementList(),
+        positionContext
+      )
+      if (layout) {
+        return layout.innerWidth / this.options.scale
+      }
+    }
     if (positionContext.isTable) {
       const elementList = this.getOriginalElementList()
       const td = this.position.getTableTdByContext(elementList, positionContext)
@@ -858,6 +873,9 @@ export class Draw {
 
   public getRowList(): IRow[] {
     const positionContext = this.position.getPositionContext()
+    if (positionContext.isTextBox) {
+      return this.textBox.getRowListByContext(positionContext)
+    }
     if (positionContext.isFootnote) {
       return this.footnote.getVisibleRowListByContext(positionContext)
     }
@@ -892,6 +910,14 @@ export class Draw {
 
   public getFootnote(): Footnote {
     return this.footnote
+  }
+
+  public getTextBox(): TextBox {
+    return this.textBox
+  }
+
+  public getTextBoxTool(): TextBoxTool {
+    return this.textBoxTool
   }
 
   public getAreaTool(): AreaTool {
@@ -969,6 +995,9 @@ export class Draw {
   public getElementList(): IElement[] {
     const positionContext = this.position.getPositionContext()
     const elementList = this.getOriginalElementList()
+    if (positionContext.isTextBox) {
+      return this.textBox.getValueListByContext(elementList, positionContext)
+    }
     if (positionContext.isFootnote) {
       return this.footnote.getValueListByContext(elementList, positionContext)
     }
@@ -979,6 +1008,12 @@ export class Draw {
 
   public getMainElementList(): IElement[] {
     const positionContext = this.position.getPositionContext()
+    if (positionContext.isTextBox) {
+      return this.textBox.getValueListByContext(
+        this.elementList,
+        positionContext
+      )
+    }
     if (positionContext.isFootnote) {
       return this.footnote.getValueListByContext(
         this.elementList,
@@ -2107,6 +2142,9 @@ export class Draw {
         } else if (element.type === ElementType.LATEX) {
           this.textParticle.complete()
           this.laTexParticle.render(ctx, element, x, y + offsetY)
+        } else if (element.type === ElementType.TEXT_BOX) {
+          // 文本框在前景层单独绘制
+          this.textParticle.complete()
         } else if (element.type === ElementType.TABLE) {
           if (isCrossRowCol) {
             rangeRecord.x = x
@@ -2712,7 +2750,9 @@ export class Draw {
       pageNo,
       startIndex: index,
       innerWidth,
-      zone: EditorZone.MAIN
+      zone: EditorZone.MAIN,
+      // 文本框内的选区下标为 valueList 下标，不作用于正文
+      isDrawRange: !this.position.getPositionContext().isTextBox
     })
     if (this.getIsPagingMode()) {
       this.footnote.render(ctx, pageNo)
@@ -2736,6 +2776,8 @@ export class Draw {
       pageNo,
       imgDisplays: [ImageDisplay.FLOAT_TOP, ImageDisplay.SURROUND]
     })
+    // 渲染文本框
+    this.textBox.render(ctx, pageNo)
     ctx.endGroup()
     ctx.beginGroup(buildLayerKey(pageNo, 'search'), 'layer')
     // 搜索匹配绘制
@@ -2940,6 +2982,8 @@ export class Draw {
       })
       // 区域信息
       this.area.compute()
+      // 文本框信息
+      this.textBox.compute(!!incrementalResult)
       if (!this.isPrintMode()) {
         // 搜索信息
         const searchKeyword = this.search.getSearchKeyword()
@@ -3041,6 +3085,8 @@ export class Draw {
       if (isCompute && !this.isReadonly()) {
         this.areaTool.render()
       }
+      // 文本框工具重新渲染
+      this.textBoxTool.render()
       // 页眉指示器重新渲染
       if (isCompute && !this.zone.isMainActive()) {
         this.zone.drawZoneIndicator()
@@ -3096,8 +3142,9 @@ export class Draw {
     }
     // 光标位置确定后重新锚定区域工具
     this.areaTool.render()
+    // 选中整个文本框时不展示光标
+    let isShowCursor = !positionContext.isTextBoxObject
     // 定位到图片元素并且位置发生变化
-    let isShowCursor = true
     if (
       curIndex !== undefined &&
       positionContext.isImage &&
@@ -3203,6 +3250,8 @@ export class Draw {
     this.getTableTool().dispose()
     // 区域工具组件
     this.getAreaTool().dispose()
+    // 文本框工具组件
+    this.textBoxTool.dispose()
     // 超链接弹窗
     this.getHyperlinkParticle().clearHyperlinkPopup()
     // 悬浮提示弹窗

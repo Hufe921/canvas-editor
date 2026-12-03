@@ -19,7 +19,8 @@ interface IElement {
     LATEX = 'latex',
     TAB = 'tab',
     DATE = 'date',
-    BLOCK = 'block'
+    BLOCK = 'block',
+    TEXT_BOX = 'textBox'
   };
   value: string;
   valueList?: IElement[]; // 复合元素（超链接、标题、列表等）使用
@@ -214,6 +215,15 @@ interface IElement {
     backgroundColor?: string;
     borderRadius?: number;
     padding?: IPadding;
+  };
+  // 文本框：锚点不占版面，内容存放在 valueList，width/height 为文本框尺寸
+  textBox?: {
+    x?: number; // 相对所在页左上角，缺省取锚点位置
+    y?: number;
+    padding?: IPadding;
+    borderColor?: string;
+    borderWidth?: number;
+    backgroundColor?: string; // 默认 #F5F8FF，设为 transparent 透出正文
   };
 }
 ```

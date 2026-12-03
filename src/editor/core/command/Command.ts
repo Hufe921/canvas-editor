@@ -104,6 +104,12 @@ export class Command {
   public executeInsertFootnote: CommandAdapt['insertFootnote']
   public executeSetFootnoteValue: CommandAdapt['setFootnoteValue']
   public executeLocationFootnote: CommandAdapt['locationFootnote']
+  public executeInsertTextBox: CommandAdapt['insertTextBox']
+  public executeSetTextBoxValue: CommandAdapt['setTextBoxValue']
+  public getTextBoxValue: CommandAdapt['getTextBoxValue']
+  public executeSetTextBoxProperties: CommandAdapt['setTextBoxProperties']
+  public executeLocationTextBox: CommandAdapt['locationTextBox']
+  public executeDeleteTextBox: CommandAdapt['deleteTextBox']
   public getFootnoteValue: CommandAdapt['getFootnoteValue']
   public executeSetAreaValue: CommandAdapt['setAreaValue']
   public executeSetAreaProperties: CommandAdapt['setAreaProperties']
@@ -555,6 +561,28 @@ export class Command {
     this.executeLocationArea = this.wrap(
       'executeLocationArea',
       adapt.locationArea.bind(adapt)
+    )
+    // 文本框
+    this.executeInsertTextBox = this.wrap(
+      'executeInsertTextBox',
+      adapt.insertTextBox.bind(adapt)
+    )
+    this.executeSetTextBoxValue = this.wrap(
+      'executeSetTextBoxValue',
+      adapt.setTextBoxValue.bind(adapt)
+    )
+    this.getTextBoxValue = adapt.getTextBoxValue.bind(adapt)
+    this.executeSetTextBoxProperties = this.wrap(
+      'executeSetTextBoxProperties',
+      adapt.setTextBoxProperties.bind(adapt)
+    )
+    this.executeLocationTextBox = this.wrap(
+      'executeLocationTextBox',
+      adapt.locationTextBox.bind(adapt)
+    )
+    this.executeDeleteTextBox = this.wrap(
+      'executeDeleteTextBox',
+      adapt.deleteTextBox.bind(adapt)
     )
     // 涂鸦
     this.executeClearGraffiti = this.wrap(

@@ -404,3 +404,16 @@ const {
   value: IElement[]
 } | null = instance.command.getFootnoteValue(options: IGetFootnoteValueOption)
 ```
+
+## getTextBoxValue
+
+Feature: Get the content of a text box by its ID.
+
+Usage:
+
+```javascript
+const {
+  id: string
+  value: IElement[]
+} | null = instance.command.getTextBoxValue(options: IGetTextBoxValueOption)
+```

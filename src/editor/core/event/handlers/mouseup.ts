@@ -146,6 +146,9 @@ export function mouseup(evt: MouseEvent, host: CanvasEvent) {
     const rangeManager = draw.getRange()
     const cacheContext = host.cachePositionContext
     if (
+      !!cacheContext?.isTextBox !== !!positionContext.isTextBox ||
+      (positionContext.isTextBox &&
+        cacheContext?.index !== positionContext.index) ||
       !!cacheContext?.isFootnote !== !!positionContext.isFootnote ||
       (positionContext.isFootnote &&
         cacheContext?.footnoteId !== positionContext.footnoteId)

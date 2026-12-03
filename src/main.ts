@@ -2450,7 +2450,8 @@ window.onload = function () {
           !payload.isReadonly &&
           payload.editorTextFocus &&
           payload.zone === EditorZone.MAIN &&
-          !payload.isInTable
+          !payload.isInTable &&
+          !payload.isInTextBox
         )
       },
       callback: (command: Command) => {
@@ -2474,6 +2475,28 @@ window.onload = function () {
             })
           }
         })
+      }
+    },
+    {
+      name: '插入文本框',
+      when: payload => {
+        return (
+          !payload.isReadonly &&
+          payload.editorTextFocus &&
+          payload.zone === EditorZone.MAIN &&
+          !payload.isInTable &&
+          !payload.isInTextBox
+        )
+      },
+      callback: (command: Command) => {
+        command.executeInsertTextBox()
+      }
+    },
+    {
+      name: '删除文本框',
+      when: payload => !payload.isReadonly && payload.isInTextBox,
+      callback: (command: Command) => {
+        command.executeDeleteTextBox()
       }
     },
     {

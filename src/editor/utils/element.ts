@@ -316,6 +316,15 @@ export function formatElementList(
         }
       }
       el.valueList = valueList
+    } else if (el.type === ElementType.TEXT_BOX) {
+      el.id = el.id || getUUID()
+      const valueList = el.valueList || []
+      formatElementList(valueList, {
+        ...options,
+        isHandleFirstElement: true,
+        isForceCompensation: true
+      })
+      el.valueList = valueList
     } else if (el.type === ElementType.TABLE) {
       const tableId = el.id || getUUID()
       el.id = tableId
@@ -906,7 +915,10 @@ export function zipElementList(
         })
         element = listElement
       }
-    } else if (element.type === ElementType.FOOTNOTE) {
+    } else if (
+      element.type === ElementType.FOOTNOTE ||
+      element.type === ElementType.TEXT_BOX
+    ) {
       element.valueList = zipElementList(element.valueList || [], options)
     } else if (element.type === ElementType.TABLE) {
       if (element.trList) {
@@ -2040,7 +2052,10 @@ export function getTextFromElementList(
         text += `\t`
       } else if (element.type === ElementType.HYPERLINK) {
         text += element.valueList!.map(v => v.value).join('')
-      } else if (element.type === ElementType.TITLE) {
+      } else if (
+        element.type === ElementType.TITLE ||
+        element.type === ElementType.TEXT_BOX
+      ) {
         text += `${buildText(
           zipElementList(element.valueList!, { isClone: false })
         )}`

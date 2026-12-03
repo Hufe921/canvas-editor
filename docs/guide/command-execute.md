@@ -1279,6 +1279,73 @@ instance.command.executeLocationFootnote(
 )
 ```
 
+## executeInsertTextBox
+
+功能：在当前正文光标处插入文本框并定位到文本框内容末尾，返回文本框 ID；插入失败时返回 `null`。
+
+```js
+const textBoxId = instance.command.executeInsertTextBox({
+  id?: string,
+  x?: number, // 相对光标所在页左上角，缺省定位到光标行下方
+  y?: number,
+  width?: number,
+  height?: number,
+  padding?: IPadding,
+  borderColor?: string,
+  borderWidth?: number,
+  backgroundColor?: string,
+  value?: IElement[] // 初始内容
+})
+```
+
+## executeSetTextBoxValue
+
+功能：根据文本框 ID 更新文本框内容。
+
+```js
+instance.command.executeSetTextBoxValue({
+  id: string,
+  value: IElement[]
+})
+```
+
+## executeSetTextBoxProperties
+
+功能：根据文本框 ID 更新文本框位置、尺寸与样式。
+
+```js
+instance.command.executeSetTextBoxProperties({
+  id: string,
+  x?: number,
+  y?: number,
+  width?: number,
+  height?: number,
+  padding?: IPadding,
+  borderColor?: string,
+  borderWidth?: number,
+  backgroundColor?: string
+})
+```
+
+## executeLocationTextBox
+
+功能：定位到文本框内容末尾；设置 `isSelectObject: true` 时选中文本框本身。
+
+```js
+instance.command.executeLocationTextBox(
+  textBoxId: string,
+  options?: ILocationTextBoxOption
+)
+```
+
+## executeDeleteTextBox
+
+功能：删除当前文本框
+
+```js
+instance.command.executeDeleteTextBox()
+```
+
 ## executeClearGraffiti
 
 功能：清空涂鸦信息

@@ -398,3 +398,14 @@ const {
   value: IElement[]
 } | null = instance.command.getFootnoteValue(options: IGetFootnoteValueOption)
 ```
+
+## getTextBoxValue
+
+功能：根据文本框 ID 获取文本框内容。
+
+```js
+const {
+  id: string
+  value: IElement[]
+} | null = instance.command.getTextBoxValue(options: IGetTextBoxValueOption)
+```

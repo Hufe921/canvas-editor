@@ -1,0 +1,86 @@
+.ce-text-box-tool {
+  position: absolute;
+  z-index: 1;
+  border: 1px solid;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.ce-text-box-tool__border,
+.ce-text-box-tool__body {
+  position: absolute;
+}
+
+.ce-text-box-tool__border {
+  pointer-events: auto;
+  cursor: move;
+}
+
+.ce-text-box-tool__body {
+  inset: 0;
+}
+
+.ce-text-box-tool__body.is-active {
+  pointer-events: auto;
+  cursor: move;
+}
+
+.ce-text-box-tool .text-box-handle {
+  position: absolute;
+  z-index: 9;
+  width: 10px;
+  height: 10px;
+  box-shadow: 0 1px 4px 0 rgb(0 0 0 / 30%);
+  border-radius: 5px;
+  border: 2px solid #ffffff;
+  box-sizing: border-box;
+  pointer-events: initial;
+}
+
+.ce-text-box-tool .handle-0 {
+  top: -5px;
+  left: -5px;
+  cursor: nw-resize;
+}
+
+.ce-text-box-tool .handle-1 {
+  top: -5px;
+  left: calc(50% - 5px);
+  cursor: n-resize;
+}
+
+.ce-text-box-tool .handle-2 {
+  top: -5px;
+  right: -5px;
+  cursor: ne-resize;
+}
+
+.ce-text-box-tool .handle-3 {
+  top: calc(50% - 5px);
+  right: -5px;
+  cursor: e-resize;
+}
+
+.ce-text-box-tool .handle-4 {
+  bottom: -5px;
+  right: -5px;
+  cursor: se-resize;
+}
+
+.ce-text-box-tool .handle-5 {
+  bottom: -5px;
+  left: calc(50% - 5px);
+  cursor: s-resize;
+}
+
+.ce-text-box-tool .handle-6 {
+  bottom: -5px;
+  left: -5px;
+  cursor: sw-resize;
+}
+
+.ce-text-box-tool .handle-7 {
+  top: calc(50% - 5px);
+  left: -5px;
+  cursor: w-resize;
+}

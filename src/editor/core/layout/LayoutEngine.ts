@@ -311,6 +311,11 @@ export class LayoutEngine {
         metrics.height = preElement?.metrics.height || defaultSize * scale
         metrics.boundingBoxAscent = preElement?.metrics.boundingBoxAscent || 0
         metrics.boundingBoxDescent = preElement?.metrics.boundingBoxDescent || 0
+      } else if (element.type === ElementType.TEXT_BOX) {
+        // 文本框锚点不占版面，内容由文本框管理器独立排版
+        if (isMainElementList) {
+          draw.getTextBox().computeAnchor(element)
+        }
       } else if (
         element.type === ElementType.IMAGE ||
         element.type === ElementType.LATEX

@@ -1301,6 +1301,83 @@ instance.command.executeLocationFootnote(
 )
 ```
 
+## executeInsertTextBox
+
+Feature: Insert a text box at the current body cursor and locate the end of its content. Returns the text box ID, or `null` when insertion fails.
+
+Usage:
+
+```javascript
+const textBoxId = instance.command.executeInsertTextBox({
+  id?: string,
+  x?: number, // Relative to the top-left of the cursor page, defaults to below the cursor row
+  y?: number,
+  width?: number,
+  height?: number,
+  padding?: IPadding,
+  borderColor?: string,
+  borderWidth?: number,
+  backgroundColor?: string,
+  value?: IElement[] // Initial content
+})
+```
+
+## executeSetTextBoxValue
+
+Feature: Update the content of a text box by its ID.
+
+Usage:
+
+```javascript
+instance.command.executeSetTextBoxValue({
+  id: string,
+  value: IElement[]
+})
+```
+
+## executeSetTextBoxProperties
+
+Feature: Update the position, size and style of a text box by its ID.
+
+Usage:
+
+```javascript
+instance.command.executeSetTextBoxProperties({
+  id: string,
+  x?: number,
+  y?: number,
+  width?: number,
+  height?: number,
+  padding?: IPadding,
+  borderColor?: string,
+  borderWidth?: number,
+  backgroundColor?: string
+})
+```
+
+## executeLocationTextBox
+
+Feature: Locate the end of the text box content. Set `isSelectObject: true` to select the text box itself.
+
+Usage:
+
+```javascript
+instance.command.executeLocationTextBox(
+  textBoxId: string,
+  options?: ILocationTextBoxOption
+)
+```
+
+## executeDeleteTextBox
+
+Feature: delete the current text box
+
+Usage:
+
+```javascript
+instance.command.executeDeleteTextBox()
+```
+
 ## executeClearGraffiti
 
 Feature: clear graffiti data

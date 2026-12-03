@@ -27,7 +27,8 @@ export function right(evt: KeyboardEvent, host: CanvasEvent) {
   const positionContext = position.getPositionContext()
   if (
     (index > positionList.length - 1 && !positionContext.isTable) ||
-    (positionContext.isFootnote && index >= positionList.length - 1)
+    ((positionContext.isFootnote || positionContext.isTextBox) &&
+      index >= positionList.length - 1)
   ) {
     return
   }

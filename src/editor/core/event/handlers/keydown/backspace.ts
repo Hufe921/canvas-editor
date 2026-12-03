@@ -174,6 +174,14 @@ export function backspace(evt: KeyboardEvent, host: CanvasEvent) {
       draw.deleteElementList(elementList, index, 1)
     }
     curIndex = isCollapsed ? index - 1 : startIndex
+    // 删除选中的文本框后退出选中态
+    const positionContext = draw.getPosition().getPositionContext()
+    if (positionContext.isTextBoxObject) {
+      draw.getPosition().setPositionContext({
+        isTable: false,
+        index: curIndex
+      })
+    }
   }
   draw.getGlobalEvent().setCanvasEventAbility()
   if (curIndex === null) {

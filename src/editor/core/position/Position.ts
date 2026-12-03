@@ -301,6 +301,11 @@ export class Position {
   }
 
   public getPositionList(): IElementPosition[] {
+    if (this.positionContext.isTextBox) {
+      return this.draw
+        .getTextBox()
+        .getPositionListByContext(this.positionContext)
+    }
     if (this.positionContext.isFootnote) {
       return this.draw
         .getFootnote()
@@ -312,6 +317,11 @@ export class Position {
   }
 
   public getMainPositionList(): IElementPosition[] {
+    if (this.positionContext.isTextBox) {
+      return this.draw
+        .getTextBox()
+        .getPositionListByContext(this.positionContext)
+    }
     if (this.positionContext.isFootnote) {
       return this.draw
         .getFootnote()
@@ -673,6 +683,14 @@ export class Position {
             tdValueIndex: index,
             zone
           })
+        }
+        // 文本框锚点不占版面，沿用上一位置信息
+        if (element.type === ElementType.TEXT_BOX) {
+          const prePosition = positionList[positionList.length - 1]
+          if (prePosition) {
+            positionItem.metrics = prePosition.metrics
+            positionItem.coordinate = prePosition.coordinate
+          }
         }
         // 表格跨页片段：首个非续排片段位置入主列表（保持与元素列表一一对应），
         // 所有片段入侧边列表；元素索引始终递增
@@ -1289,6 +1307,10 @@ export class Position {
     const isMainActive = zoneManager.isMainActive()
     const positionNo = curPageNo
     if (!isTable && isMainActive && !payload.elementList) {
+      const textBoxPosition = this.draw
+        .getTextBox()
+        .getPositionByXY(x, y, curPageNo)
+      if (textBoxPosition) return textBoxPosition
       const footnotePosition = this._getFootnotePositionByXY(x, y, curPageNo)
       if (footnotePosition) return footnotePosition
     }
@@ -1785,6 +1807,7 @@ export class Position {
     if (
       positionResult.isControl &&
       !positionResult.isFootnote &&
+      !positionResult.isTextBox &&
       this.draw.getMode() !== EditorMode.READONLY
     ) {
       const { index, isTable, trIndex, tdIndex, tdValueIndex } = positionResult
@@ -1813,6 +1836,8 @@ export class Position {
       isTable,
       isFootnote,
       footnoteId,
+      isTextBox,
+      isTextBoxObject,
       trIndex,
       tdIndex,
       tdId,
@@ -1825,6 +1850,8 @@ export class Position {
       isTable: isTable || false,
       isFootnote: isFootnote || false,
       footnoteId,
+      isTextBox: isTextBox || false,
+      isTextBoxObject: isTextBoxObject || false,
       isCheckbox: isCheckbox || false,
       isRadio: isRadio || false,
       isControl: isControl || false,

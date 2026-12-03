@@ -31,7 +31,8 @@ enum ElementType {
   AREA = 'area',
   LIST = 'list',
   LABEL = 'label',
-  FOOTNOTE = 'footnote'
+  FOOTNOTE = 'footnote',
+  TEXT_BOX = 'textBox'
 }
 
 enum TitleLevel {

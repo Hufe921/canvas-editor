@@ -6,7 +6,8 @@ enum ElementType {
   TABLE = 'table',
   HYPERLINK = 'hyperlink',
   CONTROL = 'control',
-  LATEX = 'latex'
+  LATEX = 'latex',
+  TEXT_BOX = 'textBox'
 }
 
 enum ControlComponent {
@@ -57,6 +58,8 @@ function pickText(elementList: IElement[]): string {
       text += pickText(valueList)
     } else if (element.type === ElementType.LATEX) {
       text += element.value
+    } else if (element.type === ElementType.TEXT_BOX) {
+      text += pickText(element.valueList || [])
     } else if (element.controlId) {
       if (!element.control?.hide) {
         const controlId = element.controlId

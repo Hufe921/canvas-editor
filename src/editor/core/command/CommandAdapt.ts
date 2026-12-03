@@ -171,6 +171,13 @@ import {
   ILocationFootnoteOption,
   ISetFootnoteValueOption
 } from '../../interface/Footnote'
+import {
+  IGetTextBoxValueOption,
+  IInsertTextBoxOption,
+  ILocationTextBoxOption,
+  ISetTextBoxPropertiesOption,
+  ISetTextBoxValueOption
+} from '../../interface/TextBox'
 
 export class CommandAdapt {
   private draw: Draw
@@ -3124,6 +3131,30 @@ export class CommandAdapt {
 
   public locationFootnote(id: string, options?: ILocationFootnoteOption) {
     return this.draw.getFootnote().locationFootnote(id, options)
+  }
+
+  public insertTextBox(payload: IInsertTextBoxOption = {}) {
+    return this.draw.getTextBox().insertTextBox(payload)
+  }
+
+  public setTextBoxValue(payload: ISetTextBoxValueOption) {
+    this.draw.getTextBox().setTextBoxValue(payload)
+  }
+
+  public getTextBoxValue(payload: IGetTextBoxValueOption) {
+    return this.draw.getTextBox().getTextBoxValue(payload)
+  }
+
+  public setTextBoxProperties(payload: ISetTextBoxPropertiesOption) {
+    this.draw.getTextBox().setTextBoxProperties(payload)
+  }
+
+  public locationTextBox(id: string, options?: ILocationTextBoxOption) {
+    this.draw.getTextBox().locationTextBox(id, options)
+  }
+
+  public deleteTextBox() {
+    this.draw.getTextBox().deleteTextBox()
   }
 
   public setAreaValue(payload: ISetAreaValueOption) {

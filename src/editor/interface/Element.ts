@@ -238,6 +238,20 @@ export interface IFootnoteElement {
   footnoteId?: string
 }
 
+export interface ITextBoxAttr {
+  // 相对锚点所在页左上角的坐标（未缩放单位）
+  x?: number
+  y?: number
+  padding?: IPadding
+  borderColor?: string
+  borderWidth?: number
+  backgroundColor?: string
+}
+
+export interface ITextBoxElement {
+  textBox?: ITextBoxAttr
+}
+
 export type IElement = IElementBasic &
   IElementStyle &
   IElementRule &
@@ -259,7 +273,8 @@ export type IElement = IElementBasic &
   IAreaElement &
   ILabelElement &
   IPageBreakElement &
-  IFootnoteElement
+  IFootnoteElement &
+  ITextBoxElement
 
 export interface IElementMetrics {
   width: number

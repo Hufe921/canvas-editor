@@ -19,7 +19,8 @@ interface IElement {
     LATEX = 'latex',
     TAB = 'tab',
     DATE = 'date',
-    BLOCK = 'block'
+    BLOCK = 'block',
+    TEXT_BOX = 'textBox'
   };
   value: string;
   valueList?: IElement[]; // Use of composite elements (hyperlinks, titles, lists, and so on).
@@ -214,6 +215,15 @@ interface IElement {
     backgroundColor?: string;
     borderRadius?: number;
     padding?: IPadding;
+  };
+  // text box: the anchor takes no layout space, content is stored in valueList, width/height are the box size
+  textBox?: {
+    x?: number; // Relative to the top-left of its page, defaults to the anchor position
+    y?: number;
+    padding?: IPadding;
+    borderColor?: string;
+    borderWidth?: number;
+    backgroundColor?: string; // Defaults to #F5F8FF, set to transparent to show the body text behind
   };
 }
 ```

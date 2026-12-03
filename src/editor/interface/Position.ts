@@ -18,6 +18,12 @@ export interface ICurrentPosition {
   isFootnote?: boolean
   footnoteId?: string
   footnoteValueIndex?: number
+  // 光标位于文本框内容内（数据下标为文本框 valueList 下标）
+  isTextBox?: boolean
+  textBoxId?: string
+  textBoxValueIndex?: number
+  // 文本框本身被选中（主文档上下文，光标闭合于锚点元素）
+  isTextBoxObject?: boolean
   isDirectHit?: boolean
   trIndex?: number
   tdIndex?: number
@@ -56,6 +62,8 @@ export interface IPositionContext {
   isDirectHit?: boolean
   isFootnote?: boolean
   footnoteId?: string
+  isTextBox?: boolean
+  isTextBoxObject?: boolean
   index?: number
   trIndex?: number
   tdIndex?: number
