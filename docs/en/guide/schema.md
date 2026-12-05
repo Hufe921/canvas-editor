@@ -109,6 +109,12 @@ interface IElement {
   borderWidth?: number;
   borderExternalWidth?: number;
   tableToolDisabled?: boolean;
+  tableDisplay?: {
+    INLINE = 'inline', // Exclusive row (default): forced line breaks before and after the table
+    BLOCK = 'block' // Non-exclusive row: laid out as an inline box, can share a line with text
+  };
+  // When non-exclusive: vertical alignment of the line content relative to the table, top by default
+  verticalAlign?: VerticalAlign;
   // Hyperlinks
   url?: string;
   // Superscript and subscript

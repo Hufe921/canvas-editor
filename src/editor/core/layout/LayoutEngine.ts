@@ -8,19 +8,21 @@ import { ElementType } from '../../dataset/enum/Element'
 import { PageMode, PaperDirection, WordBreak } from '../../dataset/enum/Editor'
 import { RowFlex } from '../../dataset/enum/Row'
 import { TabStopType } from '../../dataset/enum/TabStop'
+import { TextDirection } from '../../dataset/enum/TextDirection'
+import { VerticalAlign } from '../../dataset/enum/VerticalAlign'
 import { IComputeRowListPayload } from '../../interface/Draw'
 import { IElement, IElementMetrics, ITabStop } from '../../interface/Element'
 import { IRow, IRowComputeState, IRowElement } from '../../interface/Row'
 import {
   deleteSurroundElementList,
   getFirstLineIndentElement,
-  getIsBlockElement
+  getIsBlockElement,
+  getIsEmbedTable
 } from '../../utils/element'
 import { getRotatedRectSize } from '../../utils/image'
 import { shrinkColgroupToWidth } from '../../utils/table'
 import type { Draw } from '../draw/Draw'
 import type { TextParticle } from '../draw/particle/TextParticle'
-import { TextDirection } from '../../dataset/enum/TextDirection'
 import { BidiResolver } from '../bidi/resolver/BidiResolver'
 import { justifyDirectionalText } from '../bidi/shape/ArabicJustify'
 
@@ -194,6 +196,8 @@ export class LayoutEngine {
     let controlRealWidth = 0
     // 悬挂标点累计宽度（不计入行宽）
     let curRowHangWidth = 0
+    // 当前行是否含非独占行表格（行闭合时需执行行内盒子垂直对齐）
+    let hasEmbedTable = false
     // 分栏游标
     let currentColumn = 0
     // 断点续算：恢复快照时刻的跨行状态
@@ -295,13 +299,17 @@ export class LayoutEngine {
       const isStartElement = curRow.elementList.length === 1
       x += isStartElement ? offsetX : 0
       y += isStartElement ? curRow.offsetY || 0 : 0
-      if (
+      const isElementHidden =
         (element.hide ||
           element.control?.hide ||
           (element.area?.hide && !draw.isAreaHideDisabled()) ||
           draw.getTraceParticle().isTraceHidden(element)) &&
         !draw.isDesignMode()
-      ) {
+      // 非独占行表格：作为行内盒子参与排版（隐藏时不占版面）
+      const isEmbedTable = getIsEmbedTable(element)
+      // 参与行闭合垂直对齐的非独占行表格
+      const isAlignEmbedTable = isEmbedTable && !isElementHidden
+      if (isElementHidden) {
         // 断点续算：行首隐藏元素的高度继承自上一行末元素（续算点上一行由调用方传入）
         const preElement =
           curRow.elementList[curRow.elementList.length - 1] ||
@@ -371,10 +379,13 @@ export class LayoutEngine {
           tr.minHeight = tr.height
         }
         // 表格不允许超出正文区域时：等比例压缩列宽至内容区内，并清除横向偏移
+        // （非独占行表格按当前行可用宽度压缩，放不下时整体换行）
         if (!overflow) {
           shrinkColgroupToWidth(
             element.colgroup!,
-            draw.getOriginalInnerWidth(),
+            isEmbedTable
+              ? availableWidth / scale
+              : draw.getOriginalInnerWidth(),
             defaultColMinWidth
           )
           element.translateX = 0
@@ -466,8 +477,8 @@ export class LayoutEngine {
         metrics.height = elementHeight
         metrics.boundingBoxDescent = elementHeight
         metrics.boundingBoxAscent = -rowMargin
-        // 后一个元素也是表格则移除行间距
-        if (elementList[i + 1]?.type === ElementType.TABLE) {
+        // 后一个元素也是表格则移除行间距（非独占行表格可能同行排版，不适用）
+        if (!isEmbedTable && elementList[i + 1]?.type === ElementType.TABLE) {
           metrics.boundingBoxAscent -= rowMargin
         }
       } else if (element.type === ElementType.SEPARATOR) {
@@ -737,8 +748,10 @@ export class LayoutEngine {
       // 是否强制换行
       const isForceBreak =
         element.type === ElementType.SEPARATOR ||
-        element.type === ElementType.TABLE ||
-        preElement?.type === ElementType.TABLE ||
+        // 独占行表格前后强制换行
+        (element.type === ElementType.TABLE && !isEmbedTable) ||
+        (preElement?.type === ElementType.TABLE &&
+          !getIsEmbedTable(preElement)) ||
         preElement?.type === ElementType.BLOCK ||
         element.type === ElementType.BLOCK ||
         preElement?.type === ElementType.PAGE_BREAK ||
@@ -900,9 +913,12 @@ export class LayoutEngine {
           curRow.ascent = ascent
         }
         curRow.elementList.push(rowElement)
+        if (isAlignEmbedTable) hasEmbedTable = true
       }
       // 行结束时逻辑
       if (isWrap || i === elementList.length - 1) {
+        // 非独占行表格：行闭合时执行行内盒子垂直对齐
+        if (hasEmbedTable) this._alignEmbedTableRow(curRow)
         this._setRowDirection(curRow, options.defaultDirection)
         // 段后间距：段落末行增加高度
         // 换行符归属于下一段落元素集合，需从当前段落末尾元素读取
@@ -977,6 +993,8 @@ export class LayoutEngine {
       }
       // 重新计算坐标、页码、下一行首行元素环绕交叉
       if (isWrap) {
+        // 新行的非独占行表格状态随行首元素重置
+        hasEmbedTable = isAlignEmbedTable
         const columnOffset = !layout ? 0 : layout.offsets[currentColumn] || 0
         x = currentStartX + columnOffset
         y += curRow.height
@@ -1166,7 +1184,12 @@ export class LayoutEngine {
         }
         if (Number.isInteger(maxPageNo) && pageNo >= maxPageNo!) {
           const fragment = row.tableFragment
-          const tableElement = elementList[row.startIndex]
+          // 表格在片段行内的下标（非独占行表格前可能有同行文字）
+          const tableIndex = row.elementList.findIndex(
+            element => element.type === ElementType.TABLE
+          )
+          const tableElementIndex = row.startIndex + Math.max(tableIndex, 0)
+          const tableElement = elementList[tableElementIndex]
           if (
             fragment &&
             tableElement?.type === ElementType.TABLE &&
@@ -1174,7 +1197,7 @@ export class LayoutEngine {
               .getTablePaging()
               .truncateTableByFragment(tableElement, fragment, elementList)
           ) {
-            elementList = elementList.slice(0, row.startIndex + 1)
+            elementList = elementList.slice(0, tableElementIndex + 1)
           } else {
             elementList = elementList.slice(0, row.startIndex)
           }
@@ -1215,6 +1238,47 @@ export class LayoutEngine {
       elementList,
       isElementListTruncated
     }
+  }
+
+  // 非独占行表格的行内盒子垂直对齐（行闭合时执行）：
+  // 流式排版阶段表格按独占行度量占位，此处以同行其它元素确定的文字行盒为参照，
+  // 按 verticalAlign 重算表格度量，并据此修正行基线与行高
+  private _alignEmbedTableRow(row: IRow): void {
+    // 文字行盒：同行非表格元素的最大上下伸
+    let textAscent = 0
+    let textDescent = 0
+    for (const rowElement of row.elementList) {
+      if (getIsEmbedTable(rowElement)) continue
+      const { boundingBoxAscent, boundingBoxDescent } = rowElement.metrics
+      if (boundingBoxAscent > textAscent) textAscent = boundingBoxAscent
+      if (boundingBoxDescent > textDescent) textDescent = boundingBoxDescent
+    }
+    // 行内容上下沿（相对基线）
+    let topAscent = textAscent
+    let bottomDescent = textDescent
+    let rowMargin = 0
+    for (const rowElement of row.elementList) {
+      if (!getIsEmbedTable(rowElement)) continue
+      const { metrics } = rowElement
+      const tableHeight = metrics.height
+      // 表格顶部相对基线的上升量：顶端对齐取文字上伸，居中/底端对齐按表格高度反推
+      let ascent = textAscent
+      switch (rowElement.verticalAlign) {
+        case VerticalAlign.MIDDLE:
+          ascent = (textAscent - textDescent + tableHeight) / 2
+          break
+        case VerticalAlign.BOTTOM:
+          ascent = tableHeight - textDescent
+          break
+      }
+      metrics.boundingBoxAscent = ascent
+      metrics.boundingBoxDescent = ascent + tableHeight
+      topAscent = Math.max(topAscent, ascent)
+      bottomDescent = Math.max(bottomDescent, tableHeight - ascent)
+      rowMargin = this.draw.getElementRowMargin(rowElement)
+    }
+    row.ascent = rowMargin + topAscent
+    row.height = rowMargin + topAscent + bottomDescent + rowMargin
   }
 
   // 段落制表位命中：TAB 元素可能未携带段落属性（插入路径仅拷样式），向段首回扫最近携带者；

@@ -109,6 +109,12 @@ interface IElement {
   borderWidth?: number;
   borderExternalWidth?: number;
   tableToolDisabled?: boolean;
+  tableDisplay?: {
+    INLINE = 'inline', // 独占行（默认）：表格前后强制换行
+    BLOCK = 'block' // 非独占行：作为行内盒子参与排版，可与文字同行
+  };
+  // 非独占行时同行内容相对表格的垂直对齐，默认顶端对齐
+  verticalAlign?: VerticalAlign;
   // 超链接
   url?: string;
   // 上下标

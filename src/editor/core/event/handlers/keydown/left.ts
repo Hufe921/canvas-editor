@@ -19,7 +19,10 @@ export function left(evt: KeyboardEvent, host: CanvasEvent) {
   const position = draw.getPosition()
   const cursorPosition = position.getCursorPosition()
   if (!cursorPosition) return
-  if (cursorPosition.bidiLevel !== undefined && moveVisualCaret(evt, host, -1)) {
+  if (
+    cursorPosition.bidiLevel !== undefined &&
+    moveVisualCaret(evt, host, -1)
+  ) {
     return
   }
   const positionContext = position.getPositionContext()
@@ -190,8 +193,10 @@ export function left(evt: KeyboardEvent, host: CanvasEvent) {
       const nextPosition = positionList[anchorStartIndex + 1]
       const element = newElementList[anchorStartIndex]
       const nextElement = newElementList[anchorStartIndex + 1]
+      // 表格整体作为单位换行时不定位到表格所在行首，保持光标在行尾
       if (
         nextPosition.value !== ZERO &&
+        nextElement.type !== ElementType.TABLE &&
         !getIsBlockElement(nextElement) &&
         element.listId === nextElement.listId
       ) {

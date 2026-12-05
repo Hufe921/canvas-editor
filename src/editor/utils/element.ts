@@ -46,7 +46,11 @@ import { ListStyle, ListType, UlStyle } from '../dataset/enum/List'
 import { RowFlex } from '../dataset/enum/Row'
 import { TextDirection } from '../dataset/enum/TextDirection'
 import { TraceType } from '../dataset/enum/Trace'
-import { TableBorder, TdBorder } from '../dataset/enum/table/Table'
+import {
+  TableBorder,
+  TableDisplay,
+  TdBorder
+} from '../dataset/enum/table/Table'
 import { VerticalAlign } from '../dataset/enum/VerticalAlign'
 import { DeepRequired } from '../interface/Common'
 import { IControlSelect } from '../interface/Control'
@@ -2139,9 +2143,19 @@ export function getSlimCloneElementList(elementList: IElement[]) {
   return clonedList
 }
 
+// 非独占行表格：作为行内盒子参与排版，可与文字同行
+export function getIsEmbedTable(element?: IElement) {
+  return (
+    element?.type === ElementType.TABLE &&
+    element.tableDisplay === TableDisplay.BLOCK
+  )
+}
+
 export function getIsBlockElement(element?: IElement) {
   return (
     !!element?.type &&
+    // 非独占行表格参与行内排版，不作为块元素
+    !getIsEmbedTable(element) &&
     (BLOCK_ELEMENT_TYPE.includes(element.type) ||
       element.imgDisplay === ImageDisplay.INLINE)
   )

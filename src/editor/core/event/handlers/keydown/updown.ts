@@ -2,6 +2,7 @@ import { ElementType } from '../../../../dataset/enum/Element'
 import { KeyMap } from '../../../../dataset/enum/KeyMap'
 import { MoveDirection } from '../../../../dataset/enum/Observer'
 import { IElementPosition } from '../../../../interface/Element'
+import { getIsEmbedTable } from '../../../../utils/element'
 import { CanvasEvent } from '../../CanvasEvent'
 
 interface IGetNextPositionIndexPayload {
@@ -249,6 +250,10 @@ export function updown(evt: KeyboardEvent, host: CanvasEvent) {
       const { scale } = draw.getOptions()
       const margins = draw.getMargins()
       const trList = nextElement.trList!
+      // 非独占行表格不在行首：单元格 x 需加上表格自身相对行首的偏移
+      const tableOffsetX = getIsEmbedTable(nextElement)
+        ? positionList[nextIndex].coordinate.leftTop[0] - margins[3]
+        : 0
       // 查找进入的单元格及元素位置
       let trIndex = -1
       let tdIndex = -1
@@ -259,7 +264,7 @@ export function updown(evt: KeyboardEvent, host: CanvasEvent) {
           const tdList = tr.tdList!
           for (let d = 0; d < tdList.length; d++) {
             const td = tdList[d]
-            const tdX = td.x! * scale + margins[3]
+            const tdX = td.x! * scale + margins[3] + tableOffsetX
             const tdWidth = td.width! * scale
             if (curRightX >= tdX && curRightX <= tdX + tdWidth) {
               const tdPositionList = td.positionList!
@@ -285,7 +290,7 @@ export function updown(evt: KeyboardEvent, host: CanvasEvent) {
           const tdList = tr.tdList!
           for (let d = 0; d < tdList.length; d++) {
             const td = tdList[d]
-            const tdX = td.x! * scale + margins[3]
+            const tdX = td.x! * scale + margins[3] + tableOffsetX
             const tdWidth = td.width! * scale
             if (curRightX >= tdX && curRightX <= tdX + tdWidth) {
               const tdPositionList = td.positionList!

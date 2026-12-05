@@ -4,6 +4,7 @@ import { EditorMode } from '../../../../dataset/enum/Editor'
 import { TableOrder } from '../../../../dataset/enum/table/TableTool'
 import { DeepRequired } from '../../../../interface/Common'
 import { IEditorOption } from '../../../../interface/Editor'
+import { getTableTopOffset } from '../../../../utils/table'
 import { Position } from '../../../position/Position'
 import { RangeManager } from '../../../range/RangeManager'
 import { Draw } from '../../Draw'
@@ -130,6 +131,8 @@ export class TableTool {
     const {
       coordinate: { leftTop }
     } = position
+    // 非独占行表格按垂直对齐度量取可视顶部（独占行贴行顶，偏移为 0）
+    const tableTopOffset = getTableTopOffset(element, position)
     // 表格跨页时锚定光标所在片段
     const fragment = position.tableFragment
     const fragmentStartTrIndex = fragment?.startTrIndex ?? 0
@@ -139,7 +142,7 @@ export class TableTool {
     // 键包含方向、缩放、坐标、片段边界与行列尺寸
     let layoutKey = `${isRtl}:${scale}:${leftTop[0]}:${leftTop[1]}:${
       position.metrics.height
-    }:${fragmentStartTrIndex}:${fragmentEndTrIndex}:${
+    }:${tableTopOffset}:${fragmentStartTrIndex}:${fragmentEndTrIndex}:${
       fragment?.startSplitTrOffset ?? 0
     }:${fragment?.endSplitTrHeight ?? 0}`
     for (let r = fragmentStartTrIndex; r < fragmentEndTrIndex; r++) {
@@ -157,7 +160,7 @@ export class TableTool {
     const { x: pageLeft, y: pageTop } = this.draw.getPageOffset(position.pageNo)
     const prePageHeight = pageTop
     const tableX = leftTop[0] + pageLeft
-    const tableY = leftTop[1] + prePageHeight
+    const tableY = leftTop[1] + tableTopOffset + prePageHeight
     const td = this.draw.getTd()
     if (!td) return
     this.lastAnchorKey = anchorKey

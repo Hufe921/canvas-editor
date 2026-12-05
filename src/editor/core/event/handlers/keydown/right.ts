@@ -202,8 +202,10 @@ export function right(evt: KeyboardEvent, host: CanvasEvent) {
       const nextPosition = positionList[anchorStartIndex + 1]
       const element = elementList[anchorStartIndex]
       const nextElement = elementList[anchorStartIndex + 1]
+      // 表格整体作为单位换行时不定位到表格所在行首，保持光标在行尾
       if (
         nextPosition.value !== ZERO &&
+        nextElement.type !== ElementType.TABLE &&
         !getIsBlockElement(nextElement) &&
         element.listId === nextElement.listId
       ) {

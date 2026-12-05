@@ -34,7 +34,12 @@ import { RowFlex } from '../../dataset/enum/Row'
 import { TextDirection } from '../../dataset/enum/TextDirection'
 import { getVisualRangeRects } from '../bidi/resolver/BidiGeometry'
 import { getBidiCaretX } from '../bidi/resolver/BidiCaret'
-import { TableBorder, TdBorder, TdSlash } from '../../dataset/enum/table/Table'
+import {
+  TableBorder,
+  TableDisplay,
+  TdBorder,
+  TdSlash
+} from '../../dataset/enum/table/Table'
 import { TitleLevel } from '../../dataset/enum/Title'
 import { VerticalAlign } from '../../dataset/enum/VerticalAlign'
 import { ICatalog } from '../../interface/Catalog'
@@ -107,6 +112,7 @@ import {
 } from '../../interface/Search'
 import type { ISpellcheckRange } from '../../interface/Spellcheck'
 import { ITextDecoration } from '../../interface/Text'
+import { IInsertTableOption } from '../../interface/table/Table'
 import {
   IGetTitleValueOption,
   IGetTitleValueResult
@@ -139,6 +145,7 @@ import {
 import { mergeOption } from '../../utils/option'
 import { print, printSvg } from '../../utils/print'
 import { compareElementList } from '../../utils/diff'
+import { getTableVisualLeftTop } from '../../utils/table'
 import { Control } from '../draw/control/Control'
 import { Draw } from '../draw/Draw'
 import { INavigateInfo, Search } from '../draw/interactive/Search'
@@ -1123,12 +1130,18 @@ export class CommandAdapt {
     this.draw.render({ curIndex, isSetCursor })
   }
 
-  public insertTable(row: number, col: number) {
+  public insertTable(row: number, col: number, options?: IInsertTableOption) {
     const isDisabled = this.draw.isReadonly() || this.draw.isDisabled()
     if (isDisabled) return
     const activeControl = this.control.getIsRangeWithinControl()
     if (activeControl) return
-    this.tableOperate.insertTable(row, col)
+    this.tableOperate.insertTable(row, col, options)
+  }
+
+  public changeTableDisplay(tableDisplay: TableDisplay) {
+    const isReadonly = this.draw.isReadonly()
+    if (isReadonly) return
+    this.tableOperate.changeTableDisplay(tableDisplay)
   }
 
   public insertTableTopRow() {
@@ -1688,7 +1701,13 @@ export class CommandAdapt {
       const tablePosition = positionContext.isTable
         ? this.position.getOriginalPositionList()[positionContext.index!]
         : null
-      const tableLeftTop = tablePosition?.coordinate.leftTop
+      // 表格内坐标相对表格可视原点（非独占行表格不贴行顶）
+      const tableLeftTop = tablePosition
+        ? getTableVisualLeftTop(
+            this.draw.getOriginalElementList()[positionContext.index!],
+            tablePosition
+          )
+        : null
       element.imgFloatPosition = {
         pageNo,
         x: tableLeftTop ? leftTop[0] - tableLeftTop[0] : leftTop[0],

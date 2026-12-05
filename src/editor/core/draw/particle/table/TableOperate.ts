@@ -1,10 +1,15 @@
 import { ElementType, IElement, TableBorder, VerticalAlign } from '../../../..'
 import { ZERO } from '../../../../dataset/constant/Common'
 import { TABLE_CONTEXT_ATTR } from '../../../../dataset/constant/Element'
-import { TdBorder, TdSlash } from '../../../../dataset/enum/table/Table'
+import {
+  TableDisplay,
+  TdBorder,
+  TdSlash
+} from '../../../../dataset/enum/table/Table'
 import { DeepRequired } from '../../../../interface/Common'
 import { IEditorOption } from '../../../../interface/Editor'
 import { IColgroup } from '../../../../interface/table/Colgroup'
+import { IInsertTableOption } from '../../../../interface/table/Table'
 import { ITd } from '../../../../interface/table/Td'
 import { ITr } from '../../../../interface/table/Tr'
 import { cloneProperty, getUUID } from '../../../../utils'
@@ -39,7 +44,12 @@ export class TableOperate {
     this.options = draw.getOptions()
   }
 
-  public insertTable(row: number, col: number) {
+  public insertTable(
+    row: number,
+    col: number,
+    options: IInsertTableOption = {}
+  ) {
+    const { tableDisplay, width } = options
     const { startIndex, endIndex } = this.range.getRange()
     if (!~startIndex && !~endIndex) return
     const { defaultTrMinHeight } = this.options.table
@@ -53,9 +63,13 @@ export class TableOperate {
       offsetX = row?.offsetX || 0
     }
     const innerWidth = this.draw.getContextInnerWidth() - offsetX
+    // 非独占行表格需与文字同行：未指定宽度时默认取上下文宽度的一半
+    const tableWidth =
+      width ??
+      (tableDisplay === TableDisplay.BLOCK ? innerWidth / 2 : innerWidth)
     // colgroup
     const colgroup: IColgroup[] = []
-    const colWidth = innerWidth / col
+    const colWidth = tableWidth / col
     for (let c = 0; c < col; c++) {
       colgroup.push({
         width: colWidth
@@ -82,7 +96,8 @@ export class TableOperate {
       type: ElementType.TABLE,
       value: '',
       colgroup,
-      trList
+      trList,
+      ...(tableDisplay ? { tableDisplay } : {})
     }
     // 格式化element
     formatElementList([element], {
@@ -99,6 +114,23 @@ export class TableOperate {
     this.draw.spliceElementList(elementList, curIndex, 0, [element])
     this.range.setRange(curIndex, curIndex)
     this.draw.render({ curIndex, isSetCursor: false })
+  }
+
+  // 作用于光标所在表格
+  public changeTableDisplay(tableDisplay: TableDisplay) {
+    const { isTable, index } = this.position.getPositionContext()
+    if (!isTable) return
+    const element = this.draw.getOriginalElementList()[index!]
+    if (
+      element?.type !== ElementType.TABLE ||
+      element.tableDisplay === tableDisplay
+    ) {
+      return
+    }
+    element.tableDisplay = tableDisplay
+    // 列宽保持不变：非独占行表格超出行宽时由排版按可用宽度压缩
+    const { endIndex } = this.range.getRange()
+    this.draw.render({ curIndex: endIndex })
   }
 
   public insertTableTopRow() {

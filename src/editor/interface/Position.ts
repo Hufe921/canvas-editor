@@ -43,6 +43,8 @@ export interface IGetPositionByXYPayload {
   pageNo?: number
   isTable?: boolean
   td?: ITd
+  // 单元格所属表格元素（定位表格可视原点）
+  tableElement?: IElement
   tablePosition?: IElementPosition
   elementList?: IElement[]
   positionList?: IElementPosition[]
@@ -102,6 +104,8 @@ export interface IComputePageRowPositionPayload {
   trIndex?: number
   tdValueIndex?: number
   zone?: EditorZone
+  // 当前单元格所属表格元素（定位表格可视原点）
+  tableElement?: IElement
   tablePosition?: IElementPosition
 }
 

@@ -28,13 +28,15 @@ import { BidiResolver } from '../bidi/resolver/BidiResolver'
 import { getNearestBidiCaret } from '../bidi/resolver/BidiCaret'
 import { deepClone, isRectIntersect } from '../../utils'
 import { getRotatedRectSize } from '../../utils/image'
+import { getTableTopOffset, getTableVisualLeftTop } from '../../utils/table'
 import { ImageDisplay } from '../../dataset/enum/Common'
 import { DeepRequired } from '../../interface/Common'
 import { EventBus } from '../event/eventbus/EventBus'
 import { EventBusMap } from '../../interface/EventBus'
 import {
   getFirstLineIndentElement,
-  getIsBlockElement
+  getIsBlockElement,
+  getIsEmbedTable
 } from '../../utils/element'
 
 function isPointInRotatedRect(
@@ -467,15 +469,21 @@ export class Position {
     const { index, isTable, zone } = floatPosition
     if (isTable && index !== undefined) {
       let positionList: IElementPosition[]
+      let tableElement: IElement | undefined
       const zoneDirection = this.draw.getPageDirection(
         floatPosition.pageNo ?? this.draw.getPageNo()
       )
       if (zone === EditorZone.HEADER) {
-        positionList = this.draw.getHeader().getPositionList(zoneDirection)
+        const header = this.draw.getHeader()
+        positionList = header.getPositionList(zoneDirection)
+        tableElement = header.getElementList()[index]
       } else if (zone === EditorZone.FOOTER) {
-        positionList = this.draw.getFooter().getPositionList(zoneDirection)
+        const footer = this.draw.getFooter()
+        positionList = footer.getPositionList(zoneDirection)
+        tableElement = footer.getElementList()[index]
       } else {
         positionList = this.positionList
+        tableElement = this.draw.getOriginalElementList()[index]
       }
       let tablePosition = positionList[index]
       // 表格跨页时按浮动元素所在页定位片段（同页多栏按所在位置坐标区分）
@@ -488,11 +496,11 @@ export class Position {
           ) || tablePosition
       }
       if (tablePosition) {
-        const {
-          coordinate: {
-            leftTop: [tableX, tableY]
-          }
-        } = tablePosition
+        // 浮动元素坐标相对表格可视原点（非独占行表格不贴行顶）
+        const [tableX, tableY] = getTableVisualLeftTop(
+          tableElement,
+          tablePosition
+        )
         x += tableX
         y += tableY
       }
@@ -600,9 +608,6 @@ export class Position {
             visualElement.metrics.width
         }
       }
-      // 当前td所在位置
-      const tablePreX = x
-      const tablePreY = y
       for (let j = 0; j < curRow.elementList.length; j++) {
         const element = curRow.elementList[j]
         // 表格跨页片段行：同一数据元素对应多个视觉片段（跨页/跨栏），
@@ -665,7 +670,11 @@ export class Position {
           }
           // 兼容浮动元素初始坐标为空的情况-默认使用左上坐标
           if (!element.imgFloatPosition) {
-            const tableLeftTop = tablePosition?.coordinate.leftTop
+            // 表格内坐标相对表格可视原点（非独占行表格不贴行顶）
+            const tableLeftTop =
+              payload.tableElement && tablePosition
+                ? getTableVisualLeftTop(payload.tableElement, tablePosition)
+                : undefined
             element.imgFloatPosition = {
               x: tableLeftTop ? x - tableLeftTop[0] : x,
               y: tableLeftTop ? y - tableLeftTop[1] : y,
@@ -694,8 +703,9 @@ export class Position {
         }
         // 表格跨页片段：首个非续排片段位置入主列表（保持与元素列表一一对应），
         // 所有片段入侧边列表；元素索引始终递增
+        // （非独占行表格的片段行可携带同行文字，仅表格元素使用片段位置）
         const tableFragment = curRow.tableFragment
-        if (tableFragment) {
+        if (tableFragment && element.type === ElementType.TABLE) {
           positionItem.tableFragment = tableFragment
           curRow.fragmentPosition = positionItem
           this.tablePagingPositionList.push(positionItem)
@@ -713,6 +723,12 @@ export class Position {
           positionList.push(positionItem)
         }
         index++
+        // 表格可视原点：独占行表格贴行顶，非独占行表格按行内盒子垂直对齐后的度量定位
+        //（可视偏移相对行顶，已含行基线，不可再叠加 offsetY）
+        const tableX = x
+        const tableY = getIsEmbedTable(element)
+          ? y + getTableTopOffset(element, positionItem)
+          : y + offsetY
         x += metrics.width
         // 计算表格内元素位置
         if (
@@ -763,31 +779,27 @@ export class Position {
                   .getTableParticle()
                   .getTdWindowOffsetY(windowStart, tableFragment)
               : 0
-            const drawRowResult = this.computePageRowPosition({
+            this.computePageRowPosition({
               positionList: tdPositionList,
               rowList,
               pageNo,
               startRowIndex,
               startIndex,
-              startX:
-                (td.x! + tdPadding[3]) * scale +
-                tablePreX +
-                (element.translateX || 0) * scale,
-              startY: (td.y! + tdPadding[0]) * scale + tablePreY + drawnOffsetY,
+              startX: (td.x! + tdPadding[3]) * scale + tableX,
+              startY: (td.y! + tdPadding[0]) * scale + tableY + drawnOffsetY,
               innerWidth: (td.width! - tdPaddingWidth) * scale,
               isTable: true,
               index: index - 1,
               tdIndex: td.tdIndex!,
               trIndex: td.rowIndex!,
               zone,
+              tableElement: element,
               tablePosition: positionItem
             })
             // 垂直对齐方式（拆分窗口单元格按顶端对齐）
             if (!isSplitWindow) {
               this._offsetTdPositionByVerticalAlign(td, tdPositionList)
             }
-            x = drawRowResult.x
-            y = drawRowResult.y
           }
           // 续页回显表头：仅用于绘制的一次性位置，不参与命中
           if (tableFragment?.repeatTrIndexes?.length) {
@@ -804,17 +816,15 @@ export class Position {
                   pageNo,
                   startRowIndex: 0,
                   startIndex: 0,
-                  startX:
-                    (td.x! + tdPadding[3]) * scale +
-                    tablePreX +
-                    (element.translateX || 0) * scale,
-                  startY: (repeatAccHeight + tdPadding[0]) * scale + tablePreY,
+                  startX: (td.x! + tdPadding[3]) * scale + tableX,
+                  startY: (repeatAccHeight + tdPadding[0]) * scale + tableY,
                   innerWidth: (td.width! - tdPaddingWidth) * scale,
                   isTable: true,
                   index: index - 1,
                   tdIndex: d,
                   trIndex,
                   zone,
+                  tableElement: element,
                   tablePosition: positionItem
                 })
                 this._offsetTdPositionByVerticalAlign(td, positionList)
@@ -823,9 +833,6 @@ export class Position {
               repeatAccHeight += tr.height!
             }
           }
-          // 恢复初始x、y
-          x = tablePreX
-          y = tablePreY
         }
       }
       x = startX
@@ -1107,6 +1114,7 @@ export class Position {
         if (windowEnd <= windowStart) continue
         const tdTop =
           tablePosition.coordinate.leftTop[1] +
+          getTableTopOffset(element, tablePosition) +
           td.y! * scale +
           this.draw.getTableParticle().getTdWindowOffsetY(windowStart, fragment)
         const tdBottom = tdTop + (windowEnd - windowStart) * scale
@@ -1117,6 +1125,7 @@ export class Position {
         y,
         td,
         pageNo,
+        tableElement: element,
         tablePosition,
         isTable: true,
         elementList: td.value,
@@ -1521,7 +1530,7 @@ export class Position {
     // 判断是否在表格内
     if (isTable) {
       const { scale } = this.options
-      const { td, tablePosition } = payload
+      const { td, tableElement, tablePosition } = payload
       if (td && tablePosition) {
         const { leftTop } = tablePosition.coordinate
         // 跨页片段内 td.y 相对整表，需按片段偏移；
@@ -1536,8 +1545,12 @@ export class Position {
           fragmentOffsetY =
             (fragment.repeatHeight - fragment.skipHeight - splitExtra) * scale
         }
+        // 非独占行表格不贴行顶，按表格可视原点计算单元格区域
+        const tableOriginY = tableElement
+          ? leftTop[1] + getTableTopOffset(tableElement, tablePosition)
+          : leftTop[1]
         const tdX = td.x! * scale + leftTop[0]
-        const tdY = td.y! * scale + leftTop[1] + fragmentOffsetY
+        const tdY = td.y! * scale + tableOriginY + fragmentOffsetY
         const tdWidth = td.width! * scale
         const tdHeight = td.height! * scale
         if (!(tdX < x && x < tdX + tdWidth && tdY < y && y < tdY + tdHeight)) {
@@ -1881,8 +1894,10 @@ export class Position {
     } = payload
     let x = rowElementRect.x
     let rowIncreaseWidth = 0
+    // 表格不参与环绕避让（非独占行表格不再是块元素，需显式排除）
     if (
       surroundElementList.length &&
+      rowElement.type !== ElementType.TABLE &&
       !getIsBlockElement(rowElement) &&
       !rowElement.control?.minWidth
     ) {

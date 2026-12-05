@@ -49,7 +49,12 @@ import { MacroType } from './dataset/enum/Macro'
 import { IBlock } from './interface/Block'
 import { ILang } from './interface/i18n/I18n'
 import { VerticalAlign } from './dataset/enum/VerticalAlign'
-import { TableBorder, TdBorder, TdSlash } from './dataset/enum/table/Table'
+import {
+  TableBorder,
+  TableDisplay,
+  TdBorder,
+  TdSlash
+} from './dataset/enum/table/Table'
 import { MaxHeightRatio, NumberType } from './dataset/enum/Common'
 import { TitleLevel } from './dataset/enum/Title'
 import { ListStyle, ListType } from './dataset/enum/List'
@@ -65,6 +70,7 @@ import { Override } from './core/override/Override'
 import { LETTER_CLASS } from './dataset/constant/Common'
 import { INTERNAL_CONTEXT_MENU_KEY } from './dataset/constant/ContextMenu'
 import { IRange, RangeRect } from './interface/Range'
+import { IInsertTableOption } from './interface/table/Table'
 import { deepClone, splitText } from './utils'
 import {
   createDomFromElementList,
@@ -213,6 +219,7 @@ export {
   MacroType,
   PaperDirection,
   TableBorder,
+  TableDisplay,
   TdBorder,
   TdSlash,
   MaxHeightRatio,
@@ -266,5 +273,6 @@ export type {
   IRangeStyle,
   RangeRect,
   IBadge,
+  IInsertTableOption,
   IGetElementListByHTMLOption
 }

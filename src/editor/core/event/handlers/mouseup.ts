@@ -13,9 +13,11 @@ import {
   formatElementList,
   visitElementTree
 } from '../../../utils/element'
+import { getTableVisualLeftTop } from '../../../utils/table'
 import { CanvasEvent } from '../CanvasEvent'
 import { getPagePointer, IPagePointer } from '../pagePointer'
 import { moveParagraphBlock } from '../../draw/particle/ParagraphDragParticle'
+import { Draw } from '../../draw/Draw'
 
 type IDragElement = IElement & { dragId: string }
 
@@ -29,6 +31,16 @@ function getElementIndexByDragId(dragId: string, elementList: IElement[]) {
   return (<IDragElement[]>elementList).findIndex(el => el.dragId === dragId)
 }
 
+// 浮动图片相对坐标的基准：表格可视原点（非独占行表格不贴行顶）
+function getFloatTableOrigin(draw: Draw, index: number): [number, number] {
+  const tablePosition = draw.getPosition().getOriginalPositionList()[index]
+  if (!tablePosition) return [0, 0]
+  return getTableVisualLeftTop(
+    draw.getOriginalElementList()[index],
+    tablePosition
+  )
+}
+
 // 移动悬浮图片位置
 function moveImgPosition(
   element: IElement,
@@ -38,7 +50,6 @@ function moveImgPosition(
   positionContext: IPositionContext
 ) {
   const draw = host.getDraw()
-  const position = draw.getPosition()
   if (
     element.imgDisplay === ImageDisplay.SURROUND ||
     element.imgDisplay === ImageDisplay.FLOAT_TOP ||
@@ -56,25 +67,17 @@ function moveImgPosition(
       // 从表格内移动到表格外：相对坐标转为绝对坐标
       const cacheIndex = cachePositionContext?.index
       if (cacheIndex !== undefined) {
-        const originalPositionList = position.getOriginalPositionList()
-        const tablePosition = originalPositionList[cacheIndex]
-        if (tablePosition) {
-          const [tableX, tableY] = tablePosition.coordinate.leftTop
-          x = imgFloatPosition.x + tableX + moveX
-          y = imgFloatPosition.y + tableY + moveY
-        }
+        const [tableX, tableY] = getFloatTableOrigin(draw, cacheIndex)
+        x = imgFloatPosition.x + tableX + moveX
+        y = imgFloatPosition.y + tableY + moveY
       }
     } else if (!wasInTable && isNowInTable) {
       // 从表格外移动到表格内：绝对坐标转为相对坐标
       const nowIndex = positionContext.index
       if (nowIndex !== undefined) {
-        const originalPositionList = position.getOriginalPositionList()
-        const tablePosition = originalPositionList[nowIndex]
-        if (tablePosition) {
-          const [tableX, tableY] = tablePosition.coordinate.leftTop
-          x = imgFloatPosition.x + moveX - tableX
-          y = imgFloatPosition.y + moveY - tableY
-        }
+        const [tableX, tableY] = getFloatTableOrigin(draw, nowIndex)
+        x = imgFloatPosition.x + moveX - tableX
+        y = imgFloatPosition.y + moveY - tableY
       }
     }
     element.imgFloatPosition = {

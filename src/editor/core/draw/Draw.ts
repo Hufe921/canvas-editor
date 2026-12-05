@@ -118,7 +118,8 @@ import { CheckboxParticle } from './particle/CheckboxParticle'
 import { RadioParticle } from './particle/RadioParticle'
 import { DeepRequired, IPadding } from '../../interface/Common'
 import { ControlComponent } from '../../dataset/enum/Control'
-import { formatElementList } from '../../utils/element'
+import { formatElementList, getIsEmbedTable } from '../../utils/element'
+import { getTableTopOffset } from '../../utils/table'
 import { WorkerManager } from '../worker/WorkerManager'
 import { Previewer } from './particle/previewer/Previewer'
 import { DateParticle } from './particle/date/DateParticle'
@@ -2069,9 +2070,11 @@ export class Draw {
       const fragmentKey = fragment
         ? buildTableFragmentKey({
             containerKey,
+            // 片段行内的表格元素（非独占行表格前可能有同行文字）
             tableId:
-              elementList[curRow.startIndex]?.id ??
-              `table:${curRow.startIndex}`,
+              curRow.elementList.find(
+                element => element.type === ElementType.TABLE
+              )?.id ?? `table:${curRow.startIndex}`,
             tablePath,
             ...fragment
           })
@@ -2101,6 +2104,7 @@ export class Draw {
         ? []
         : null
       let tableRangeElement: IElement | null = null
+      let tableRangePosition: IElementPosition | null = null
       for (let j = 0; j < curRow.elementList.length; j++) {
         const element = curRow.elementList[j]
         // 表格跨页片段行：索引以行起始数据索引为基准，
@@ -2109,14 +2113,19 @@ export class Draw {
           index = curRow.startIndex + j
         }
         const metrics = element.metrics
-        // 当前元素位置信息（表格跨页片段行优先使用片段位置）
+        // 当前元素位置信息（表格跨页片段行的表格元素优先使用片段位置；
+        // 非独占行表格片段行携带的同行文字仍取主位置列表）
+        const elementPosition =
+          curRow.fragmentPosition && element.type === ElementType.TABLE
+            ? curRow.fragmentPosition
+            : positionList[curRow.startIndex + j]
         const {
           ascent: offsetY,
           bidiLevel,
           coordinate: {
             leftTop: [x, y]
           }
-        } = curRow.fragmentPosition || positionList[curRow.startIndex + j]
+        } = elementPosition
         if (curRow.direction) element.bidiLevel = bidiLevel
         const preElement = curRow.elementList[j - 1]
         // 元素绘制
@@ -2146,12 +2155,24 @@ export class Draw {
           // 文本框在前景层单独绘制
           this.textParticle.complete()
         } else if (element.type === ElementType.TABLE) {
+          // 表格可视顶部：独占行表格贴行顶，非独占行表格按行内盒子垂直对齐定位
+          const tableTop = y + getTableTopOffset(element, elementPosition)
           if (isCrossRowCol) {
-            rangeRecord.x = x
-            rangeRecord.y = y
+            // 非独占行表格与文字同行，不覆盖同行文字已记录的选区起点
+            if (!getIsEmbedTable(element)) {
+              rangeRecord.x = x
+              rangeRecord.y = y
+            }
             tableRangeElement = element
+            tableRangePosition = elementPosition
           }
-          this.tableParticle.render(ctx, element, x, y, curRow.tableFragment)
+          this.tableParticle.render(
+            ctx,
+            element,
+            x,
+            tableTop,
+            curRow.tableFragment
+          )
         } else if (element.type === ElementType.HYPERLINK) {
           if (curRow.direction) {
             // 方向行共享整形和 BiDi run，避免逐元素绘制破坏连写
@@ -2445,9 +2466,7 @@ export class Draw {
               }
             } else if (rangePositionList) {
               if (metrics.width || curRow.elementList.length > 1) {
-                rangePositionList.push(
-                  curRow.fragmentPosition || positionList[curRow.startIndex + j]
-                )
+                rangePositionList.push(elementPosition)
               } else {
                 rangeRecord.x =
                   curRow.direction === TextDirection.RTL
@@ -2491,7 +2510,8 @@ export class Draw {
           !this.traceParticle.isTraceHidden(element)
         ) {
           const tdPaddingWidth = tdPadding[1] + tdPadding[3]
-          const tableIdentity = element.id ?? `table:${curRow.startIndex}`
+          // 表格数据下标作为兜底标识（片段行起点可能不是表格）
+          const tableIdentity = element.id ?? `table:${curRow.startIndex + j}`
           // 续页回显表头内容（使用一次性位置列表，不绘制选区）
           if (curRow.repeatTdPositionList?.length) {
             for (const [
@@ -2618,18 +2638,19 @@ export class Draw {
           isDrawRange &&
           isCrossRowCol &&
           tableRangeElement &&
-          tableRangeElement.id === tableId
+          tableRangeElement.id === tableId &&
+          tableRangePosition
         ) {
           const {
             coordinate: {
               leftTop: [x, y]
             }
-          } = curRow.fragmentPosition || positionList[curRow.startIndex]
+          } = tableRangePosition
           this.tableParticle.drawRange(
             ctx,
             tableRangeElement,
             x,
-            y,
+            y + getTableTopOffset(tableRangeElement, tableRangePosition),
             curRow.tableFragment
           )
         }

@@ -468,12 +468,24 @@ instance.command.executeSetTabStops(payload: ITabStop[])
 
 ## executeInsertTable
 
-功能：插入表格
+功能：插入表格。可选参数 `options.tableDisplay` 指定排版方式（`TableDisplay.INLINE` 独占行，默认；`TableDisplay.BLOCK` 非独占行，可与文字同行），`options.width` 指定表格宽度（非独占行且未指定时取上下文宽度的一半）
 
 用法：
 
 ```javascript
-instance.command.executeInsertTable(row: number, col: number)
+instance.command.executeInsertTable(row: number, col: number, options?: IInsertTableOption)
+// 在光标处插入非独占行表格
+instance.command.executeInsertTable(2, 2, { tableDisplay: TableDisplay.BLOCK })
+```
+
+## executeChangeTableDisplay
+
+功能：设置光标所在表格的排版方式（`TableDisplay.INLINE` 独占行；`TableDisplay.BLOCK` 非独占行，可与文字同行）
+
+用法：
+
+```javascript
+instance.command.executeChangeTableDisplay(tableDisplay: TableDisplay)
 ```
 
 ## executeInsertTableTopRow

@@ -44,6 +44,7 @@ export class Command {
   public executeIndentFirstLine: CommandAdapt['indentFirstLine']
   public executeSetTabStops: CommandAdapt['setTabStops']
   public executeInsertTable: CommandAdapt['insertTable']
+  public executeChangeTableDisplay: CommandAdapt['changeTableDisplay']
   public executeInsertTableTopRow: CommandAdapt['insertTableTopRow']
   public executeInsertTableBottomRow: CommandAdapt['insertTableBottomRow']
   public executeInsertTableLeftCol: CommandAdapt['insertTableLeftCol']
@@ -315,6 +316,10 @@ export class Command {
     this.executeInsertTable = this.wrap(
       'executeInsertTable',
       adapt.insertTable.bind(adapt)
+    )
+    this.executeChangeTableDisplay = this.wrap(
+      'executeChangeTableDisplay',
+      adapt.changeTableDisplay.bind(adapt)
     )
     this.executeInsertTableTopRow = this.wrap(
       'executeInsertTableTopRow',

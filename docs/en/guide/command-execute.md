@@ -468,12 +468,24 @@ instance.command.executeSetTabStops(payload: ITabStop[])
 
 ## executeInsertTable
 
-Feature: Insert table
+Feature: Insert table. The optional `options.tableDisplay` sets the layout (`TableDisplay.INLINE`: exclusive row, default; `TableDisplay.BLOCK`: non-exclusive row, can share a line with text), and `options.width` sets the table width (defaults to half of the context width when non-exclusive and not specified)
 
 Usage:
 
 ```javascript
-instance.command.executeInsertTable(row: number, col: number)
+instance.command.executeInsertTable(row: number, col: number, options?: IInsertTableOption)
+// Insert a non-exclusive-row table at the caret
+instance.command.executeInsertTable(2, 2, { tableDisplay: TableDisplay.BLOCK })
+```
+
+## executeChangeTableDisplay
+
+Feature: Set the layout of the table at the caret (`TableDisplay.INLINE`: exclusive row; `TableDisplay.BLOCK`: non-exclusive row, can share a line with text)
+
+Usage:
+
+```javascript
+instance.command.executeChangeTableDisplay(tableDisplay: TableDisplay)
 ```
 
 ## executeInsertTableTopRow

@@ -8,7 +8,8 @@ import { ListStyle, ListType } from '../dataset/enum/List'
 import { RowFlex } from '../dataset/enum/Row'
 import { TabStopLeader, TabStopType } from '../dataset/enum/TabStop'
 import { TitleLevel } from '../dataset/enum/Title'
-import { TableBorder } from '../dataset/enum/table/Table'
+import { VerticalAlign } from '../dataset/enum/VerticalAlign'
+import { TableBorder, TableDisplay } from '../dataset/enum/table/Table'
 import { IArea } from './Area'
 import { IBlock } from './Block'
 import { ICheckbox } from './Checkbox'
@@ -108,6 +109,9 @@ export interface ITableAttr {
   borderWidth?: number
   borderExternalWidth?: number
   translateX?: number
+  tableDisplay?: TableDisplay
+  // 非独占行时同行内容相对表格的垂直对齐（默认顶端）
+  verticalAlign?: VerticalAlign
 }
 
 export interface ITableRule {

@@ -3,6 +3,7 @@ import { EditorMode } from '../../../dataset/enum/Editor'
 import { VerticalAlign } from '../../../dataset/enum/VerticalAlign'
 import {
   TableBorder,
+  TableDisplay,
   TdBorder,
   TdSlash
 } from '../../../dataset/enum/table/Table'
@@ -27,6 +28,9 @@ const {
     VERTICAL_ALIGN_TOP,
     VERTICAL_ALIGN_MIDDLE,
     VERTICAL_ALIGN_BOTTOM,
+    DISPLAY,
+    DISPLAY_INLINE,
+    DISPLAY_BLOCK,
     INSERT_ROW_COL,
     INSERT_TOP_ROW,
     INSERT_BOTTOM_ROW,
@@ -205,6 +209,38 @@ export const tableMenus: IRegisterContextMenu[] = [
         when: () => true,
         callback: (command: Command) => {
           command.executeTableTdVerticalAlign(VerticalAlign.BOTTOM)
+        }
+      }
+    ]
+  },
+  {
+    key: DISPLAY,
+    i18nPath: 'contextmenu.table.display',
+    icon: 'table-display',
+    when: payload => {
+      return (
+        !payload.isReadonly &&
+        payload.isInTable &&
+        payload.options.mode !== EditorMode.FORM
+      )
+    },
+    childMenus: [
+      {
+        key: DISPLAY_INLINE,
+        i18nPath: 'contextmenu.table.displayInline',
+        icon: 'table-display-inline',
+        when: () => true,
+        callback: (command: Command) => {
+          command.executeChangeTableDisplay(TableDisplay.INLINE)
+        }
+      },
+      {
+        key: DISPLAY_BLOCK,
+        i18nPath: 'contextmenu.table.displayBlock',
+        icon: 'table-display-block',
+        when: () => true,
+        callback: (command: Command) => {
+          command.executeChangeTableDisplay(TableDisplay.BLOCK)
         }
       }
     ]

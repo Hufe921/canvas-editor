@@ -139,6 +139,18 @@
   background-image: url(../../../assets/images/table-auto-fit-page.svg);
 }
 
+.ce-contextmenu-table-display {
+  background-image: url(../../../assets/images/table-display.svg);
+}
+
+.ce-contextmenu-table-display-inline {
+  background-image: url(../../../assets/images/table-display-inline.svg);
+}
+
+.ce-contextmenu-table-display-block {
+  background-image: url(../../../assets/images/table-display-block.svg);
+}
+
 .ce-contextmenu-vertical-align {
   background-image: url(../../../assets/images/vertical-align.svg);
 }
