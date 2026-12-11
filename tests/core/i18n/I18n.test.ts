@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { I18n } from '../../../src/editor/core/i18n/I18n'
+import { SHAPE_CATALOG } from '../../../src/editor/dataset/constant/Shape'
 
 describe('I18n', () => {
   it('默认 locale 为 zhCN', () => {
@@ -18,6 +19,23 @@ describe('I18n', () => {
     const i18n = new I18n('zhCN')
     i18n.setLocale('en')
     expect(i18n.getLocale()).toBe('en')
+  })
+
+  it('内置形状目录支持中英文', () => {
+    const i18n = new I18n('zhCN')
+    const expectCatalogTranslation = () => {
+      SHAPE_CATALOG.forEach(group => {
+        expect(i18n.t(`shape.category.${group.category}`)).not.toBe('')
+        group.children.forEach(item => {
+          expect(i18n.t(`shape.type.${item.type}`)).not.toBe('')
+        })
+      })
+    }
+    expect(i18n.t('shape.type.roundRect')).toBe('圆角矩形')
+    expectCatalogTranslation()
+    i18n.setLocale('en')
+    expect(i18n.t('shape.type.roundRect')).toBe('Rounded Rectangle')
+    expectCatalogTranslation()
   })
 
   it('缺失 key 返回空字符串', () => {

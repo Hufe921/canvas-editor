@@ -20,7 +20,8 @@ interface IElement {
     TAB = 'tab',
     DATE = 'date',
     BLOCK = 'block',
-    TEXT_BOX = 'textBox'
+    TEXT_BOX = 'textBox',
+    SHAPE = 'shape'
   };
   value: string;
   valueList?: IElement[]; // 复合元素（超链接、标题、列表等）使用
@@ -230,6 +231,26 @@ interface IElement {
     borderColor?: string;
     borderWidth?: number;
     backgroundColor?: string; // 默认 #F5F8FF，设为 transparent 透出正文
+  };
+  // 形状：锚点不占版面，文字存放在 valueList，width/height 为形状尺寸
+  shape?: {
+    type: ShapeType | string; // 内置形状类型或已注册的自定义形状类型
+    x?: number; // 相对所在页左上角，缺省取锚点位置
+    y?: number;
+    rotation?: number;
+    fillColor?: string;
+    strokeColor?: string;
+    strokeWidth?: number;
+    dashArray?: number[];
+    opacity?: number;
+    fillOpacity?: number;
+    strokeOpacity?: number;
+    flipHorizontal?: boolean;
+    flipVertical?: boolean;
+    properties?: Record<string, unknown>; // 自定义形状绘制参数，不存放函数
+    text?: string;
+    textColor?: string;
+    fontSize?: number;
   };
 }
 ```

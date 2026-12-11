@@ -42,6 +42,7 @@ import { ImageDisplay, LocationPosition } from '../dataset/enum/Common'
 import { ControlComponent, ControlType } from '../dataset/enum/Control'
 import { EditorMode } from '../dataset/enum/Editor'
 import { ElementType } from '../dataset/enum/Element'
+import { ShapeType } from '../dataset/enum/Shape'
 import { ListStyle, ListType, UlStyle } from '../dataset/enum/List'
 import { RowFlex } from '../dataset/enum/Row'
 import { TextDirection } from '../dataset/enum/TextDirection'
@@ -329,6 +330,9 @@ export function formatElementList(
         isForceCompensation: true
       })
       el.valueList = valueList
+    } else if (el.type === ElementType.SHAPE) {
+      el.id = el.id || getUUID()
+      el.shape = el.shape || { type: ShapeType.RECT }
     } else if (el.type === ElementType.TABLE) {
       const tableId = el.id || getUUID()
       el.id = tableId
@@ -2058,7 +2062,8 @@ export function getTextFromElementList(
         text += element.valueList!.map(v => v.value).join('')
       } else if (
         element.type === ElementType.TITLE ||
-        element.type === ElementType.TEXT_BOX
+        element.type === ElementType.TEXT_BOX ||
+        element.type === ElementType.SHAPE
       ) {
         text += `${buildText(
           zipElementList(element.valueList!, { isClone: false })

@@ -288,12 +288,10 @@ export class SceneCompiler {
           `${scope.key}:${ordinal}`,
           resourceScope
         )
+        // 引用节点已携带当前变换，裁剪路径需保持局部坐标以避免重复变换
         const attributes: Record<string, unknown> = {
           d: path.getPathData(),
           'clip-rule': 'nonzero'
-        }
-        if (state.transform.join(',') !== '1,0,0,1,0,0') {
-          attributes.transform = this._serializeMatrix(state.transform)
         }
         const definition: SceneDefinition = {
           key: id,

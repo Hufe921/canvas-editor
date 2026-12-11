@@ -27,8 +27,11 @@ import Editor, {
   TextDecorationStyle,
   TextDirection,
   TitleLevel,
+  SHAPE_CATALOG,
+  getShapePathData,
   splitText
 } from './editor'
+import type { ISetShapePropertiesOption } from './editor/interface/Shape'
 import { Dialog } from './components/dialog/Dialog'
 import { formatPrismToken } from './utils/prism'
 import { Signature } from './components/signature/Signature'
@@ -658,6 +661,288 @@ window.onload = function () {
         imageFileDom.value = ''
       }
     }
+  }
+
+  const shapeDom = document.querySelector<HTMLDivElement>('.menu-item__shape')!
+  const shapePanelDom = shapeDom.querySelector<HTMLDivElement>('.shape-panel')!
+  const shapeCatalogDom =
+    shapeDom.querySelector<HTMLDivElement>('.shape-catalog')!
+  const shapeFormatDom =
+    shapeDom.querySelector<HTMLDivElement>('.shape-format')!
+  let activeShapeElement: IElement | null = null
+  shapeDom.onclick = evt => {
+    if ((evt.target as HTMLElement).closest('.shape-panel')) return
+    const element = instance.command.getRangeContext()?.startElement
+    updateShapeFormat(element?.type === ElementType.SHAPE ? element : null)
+    shapePanelDom.classList.toggle('visible')
+  }
+  const appendShapeGroup = (
+    groupName: string,
+    items: { type: string; name: string; isLine?: boolean }[]
+  ) => {
+    const section = document.createElement('section')
+    const title = document.createElement('div')
+    title.className = 'shape-group__title'
+    title.textContent = groupName
+    const list = document.createElement('div')
+    list.className = 'shape-group__list'
+    items.forEach(item => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'shape-catalog__item'
+      button.title = item.name
+      button.setAttribute('aria-label', item.name)
+      if (item.isLine) button.dataset.line = 'true'
+      const path = getShapePathData(item.type, 10, 10, 80, 60)
+      button.innerHTML = `<svg viewBox="0 0 100 80"><path d="${path}"></path></svg>`
+      const name = document.createElement('span')
+      name.textContent = item.name
+      button.append(name)
+      button.onclick = evt => {
+        evt.stopPropagation()
+        if (instance.command.executeStartShape(item.type)) {
+          shapeDom.classList.add('active')
+          shapePanelDom.classList.remove('visible')
+        }
+      }
+      list.append(button)
+    })
+    section.append(title, list)
+    shapeCatalogDom.append(section)
+  }
+  SHAPE_CATALOG.forEach(group => {
+    const groupName = instance.command.executeTranslate(
+      `shape.category.${group.category}`
+    )
+    const items = group.children.map(item => ({
+      type: item.type,
+      name: instance.command.executeTranslate(`shape.type.${item.type}`),
+      isLine: group.category === 'line'
+    }))
+    appendShapeGroup(groupName, items)
+  })
+  const updateShapeFormat = (element: IElement | null) => {
+    activeShapeElement = element
+    shapeFormatDom.classList.toggle('visible', !!element)
+  }
+  const openShapeDialog = (element: IElement | null, command: Command) => {
+    const shape = element?.shape
+    const id = element?.id
+    if (!element || !shape || !id) return
+    const toTransparency = (value?: number) =>
+      String(Math.round((1 - (value ?? 1)) * 100))
+    const strokeMode =
+      shape.strokeWidth === 0
+        ? 'none'
+        : shape.dashArray?.length
+          ? shape.dashArray.join(',') === '2,2'
+            ? 'dot'
+            : 'dash'
+          : 'solid'
+    new Dialog({
+      title: '形状属性',
+      className: 'shape-dialog',
+      data: [
+        {
+          type: 'select',
+          label: '填充方式',
+          name: 'fillMode',
+          value: shape.fillColor === 'transparent' ? 'none' : 'solid',
+          options: [
+            { label: '纯色', value: 'solid' },
+            { label: '无填充', value: 'none' }
+          ]
+        },
+        {
+          type: 'select',
+          label: '边框线型',
+          name: 'strokeMode',
+          value: strokeMode,
+          options: [
+            { label: '实线', value: 'solid' },
+            { label: '长虚线', value: 'dash' },
+            { label: '点线', value: 'dot' },
+            { label: '无边框', value: 'none' }
+          ]
+        },
+        {
+          type: 'color',
+          label: '填充颜色',
+          name: 'fillColor',
+          value:
+            !shape.fillColor || shape.fillColor === 'transparent'
+              ? '#dbeafe'
+              : shape.fillColor
+        },
+        {
+          type: 'color',
+          label: '边框颜色',
+          name: 'strokeColor',
+          value: shape.strokeColor || '#2b6cb0'
+        },
+        {
+          type: 'number',
+          label: '填充透明度（%）',
+          name: 'fillOpacity',
+          value: toTransparency(shape.fillOpacity),
+          min: 0,
+          max: 100
+        },
+        {
+          type: 'number',
+          label: '边框透明度（%）',
+          name: 'strokeOpacity',
+          value: toTransparency(shape.strokeOpacity),
+          min: 0,
+          max: 100
+        },
+        {
+          type: 'number',
+          label: '线条粗细（px）',
+          name: 'strokeWidth',
+          value: String(shape.strokeWidth ?? 2),
+          min: 0,
+          step: 1
+        },
+        {
+          type: 'number',
+          label: '整体透明度（%）',
+          name: 'opacity',
+          value: toTransparency(shape.opacity),
+          min: 0,
+          max: 100
+        },
+        {
+          type: 'number',
+          label: '宽度（px）',
+          name: 'width',
+          value: String(element.width || 0),
+          min: 2
+        },
+        {
+          type: 'number',
+          label: '高度（px）',
+          name: 'height',
+          value: String(element.height || 0),
+          min: 2
+        },
+        {
+          type: 'number',
+          label: '水平位置（px）',
+          name: 'x',
+          value: String(shape.x ?? 0)
+        },
+        {
+          type: 'number',
+          label: '垂直位置（px）',
+          name: 'y',
+          value: String(shape.y ?? 0)
+        },
+        {
+          type: 'number',
+          label: '旋转角度（°）',
+          name: 'rotation',
+          value: String(shape.rotation ?? 0),
+          step: 15
+        },
+        {
+          type: 'number',
+          label: '文字字号（px）',
+          name: 'fontSize',
+          value: String(shape.fontSize ?? 16),
+          min: 6
+        },
+        {
+          type: 'textarea',
+          label: '文字内容',
+          name: 'text',
+          value: shape.text || '',
+          height: 56
+        },
+        {
+          type: 'color',
+          label: '文字颜色',
+          name: 'textColor',
+          value: shape.textColor || '#1f2937'
+        }
+      ],
+      onConfirm: payload => {
+        const values = Object.fromEntries(
+          payload.map(item => [item.name, item.value])
+        )
+        const numberFields = [
+          'fillOpacity',
+          'strokeOpacity',
+          'strokeWidth',
+          'opacity',
+          'width',
+          'height',
+          'x',
+          'y',
+          'rotation',
+          'fontSize'
+        ]
+        if (
+          numberFields.some(
+            name =>
+              !values[name].trim() || !Number.isFinite(Number(values[name]))
+          )
+        ) {
+          return
+        }
+        const next: ISetShapePropertiesOption = {
+          id,
+          fillColor:
+            values.fillMode === 'none' ? 'transparent' : values.fillColor,
+          fillOpacity: 1 - Number(values.fillOpacity) / 100,
+          strokeColor: values.strokeColor,
+          strokeWidth:
+            values.strokeMode === 'none' ? 0 : Number(values.strokeWidth),
+          strokeOpacity: 1 - Number(values.strokeOpacity) / 100,
+          dashArray:
+            values.strokeMode === 'dash'
+              ? [6, 3]
+              : values.strokeMode === 'dot'
+                ? [2, 2]
+                : [],
+          opacity: 1 - Number(values.opacity) / 100,
+          width: Number(values.width),
+          height: Number(values.height),
+          x: Number(values.x),
+          y: Number(values.y),
+          rotation: Number(values.rotation),
+          text: values.text,
+          textColor: values.textColor,
+          fontSize: Number(values.fontSize)
+        }
+        command.executeSetShapeProperties(next)
+        shapePanelDom.classList.remove('visible')
+        updateShapeFormat(null)
+      }
+    })
+  }
+  shapeFormatDom
+    .querySelectorAll<HTMLButtonElement>('[data-shape-flip]')
+    .forEach(button => {
+      button.onclick = () => {
+        const shape = activeShapeElement?.shape
+        const id = activeShapeElement?.id
+        if (!shape || !id) return
+        const isHorizontal = button.dataset.shapeFlip === 'horizontal'
+        const key = isHorizontal ? 'flipHorizontal' : 'flipVertical'
+        instance.command.executeSetShapeProperties({
+          id,
+          [key]: !shape[key]
+        })
+      }
+    })
+  shapeFormatDom.querySelector<HTMLButtonElement>(
+    '[data-shape-delete]'
+  )!.onclick = () => {
+    instance.command.executeDeleteShape()
+    shapePanelDom.classList.remove('visible')
+    shapeDom.classList.remove('active')
+    updateShapeFormat(null)
   }
 
   const hyperlinkDom = document.querySelector<HTMLDivElement>(
@@ -2497,6 +2782,22 @@ window.onload = function () {
       when: payload => !payload.isReadonly && payload.isInTextBox,
       callback: (command: Command) => {
         command.executeDeleteTextBox()
+      }
+    },
+    {
+      name: '设置属性',
+      when: payload =>
+        !payload.isReadonly && payload.startElement?.type === ElementType.SHAPE,
+      callback: (command: Command, context) => {
+        openShapeDialog(context.startElement, command)
+      }
+    },
+    {
+      name: '删除形状',
+      when: payload =>
+        !payload.isReadonly && payload.startElement?.type === ElementType.SHAPE,
+      callback: (command: Command) => {
+        command.executeDeleteShape()
       }
     },
     {

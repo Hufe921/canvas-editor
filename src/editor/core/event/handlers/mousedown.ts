@@ -69,6 +69,16 @@ export function mousedown(evt: MouseEvent, host: CanvasEvent) {
   const pointer = getPagePointer(evt, draw.getPageContainer())
   if (!pointer) return
   let isReadonly = draw.isReadonly()
+  if (
+    evt.button === MouseEventButton.LEFT &&
+    draw.getShape().getIsShapeDrawing()
+  ) {
+    host.isAllowSelection = false
+    draw
+      .getShapeTool()
+      .startCreate(evt, pointer.x, pointer.y, pointer.pageNo)
+    return
+  }
   const rangeManager = draw.getRange()
   const position = draw.getPosition()
   if (evt.button === MouseEventButton.LEFT && !isReadonly) {
@@ -144,7 +154,10 @@ export function mousedown(evt: MouseEvent, host: CanvasEvent) {
     footnoteValueIndex,
     isTextBox,
     isTextBoxObject,
+    isShape,
+    isShapeObject,
     textBoxValueIndex,
+    shapeValueIndex,
     tableId,
     trIndex,
     tdIndex,
@@ -155,11 +168,13 @@ export function mousedown(evt: MouseEvent, host: CanvasEvent) {
   } = positionResult
   const curIndex = isTextBox
     ? textBoxValueIndex!
-    : isFootnote
-      ? footnoteValueIndex!
-      : isTable
-        ? tdValueIndex!
-        : index
+    : isShape
+      ? shapeValueIndex!
+      : isFootnote
+        ? footnoteValueIndex!
+        : isTable
+          ? tdValueIndex!
+          : index
   // 记录选区开始位置
   host.mouseDownStartPosition = {
     ...positionResult,
@@ -188,9 +203,12 @@ export function mousedown(evt: MouseEvent, host: CanvasEvent) {
         const newPositionContext = position.getPositionContext()
         const isFootnoteContext =
           newPositionContext.isFootnote || oldPositionContext.isFootnote
-        // 正文、文本框、脚注及各自之间的数据下标不共享，仅同上下文可扩选
+        // 正文、文本框、形状、脚注及各自之间的数据下标不共享，仅同上下文可扩选
         const isTextBoxContext = !!(
           newPositionContext.isTextBox || oldPositionContext.isTextBox
+        )
+        const isShapeContext = !!(
+          newPositionContext.isShape || oldPositionContext.isShape
         )
         const isFootnoteSameContext =
           newPositionContext.footnoteId === oldPositionContext.footnoteId &&
@@ -199,9 +217,13 @@ export function mousedown(evt: MouseEvent, host: CanvasEvent) {
           ? !!newPositionContext.isTextBox &&
             !!oldPositionContext.isTextBox &&
             newPositionContext.index === oldPositionContext.index
-          : isFootnoteContext
-            ? isFootnoteSameContext
-            : newPositionContext.tdId === oldPositionContext.tdId
+          : isShapeContext
+            ? !!newPositionContext.isShape &&
+              !!oldPositionContext.isShape &&
+              newPositionContext.index === oldPositionContext.index
+            : isFootnoteContext
+              ? isFootnoteSameContext
+              : newPositionContext.tdId === oldPositionContext.tdId
         if (isSameContext) {
           // 沿用原选区锚点：光标在选区结束位置时锚点为结束位置
           const oldCursorIndex = position.getCursorPosition()?.index
@@ -375,5 +397,10 @@ export function mousedown(evt: MouseEvent, host: CanvasEvent) {
   if (isTextBoxObject && !isReadonly) {
     host.isAllowSelection = false
     draw.getTextBoxTool().startMove(evt)
+  }
+  // 选中形状后可直接拖动，拖动期间不触发画布选区
+  if (isShapeObject && !isReadonly) {
+    host.isAllowSelection = false
+    draw.getShapeTool().startMove(evt)
   }
 }

@@ -20,7 +20,8 @@ interface IElement {
     TAB = 'tab',
     DATE = 'date',
     BLOCK = 'block',
-    TEXT_BOX = 'textBox'
+    TEXT_BOX = 'textBox',
+    SHAPE = 'shape'
   };
   value: string;
   valueList?: IElement[]; // Use of composite elements (hyperlinks, titles, lists, and so on).
@@ -230,6 +231,26 @@ interface IElement {
     borderColor?: string;
     borderWidth?: number;
     backgroundColor?: string; // Defaults to #F5F8FF, set to transparent to show the body text behind
+  };
+  // shape: the anchor takes no layout space, text is stored in valueList, width/height are the shape size
+  shape?: {
+    type: ShapeType | string; // Built-in shape type or a registered custom shape type
+    x?: number; // Relative to the top-left of its page, defaults to the anchor position
+    y?: number;
+    rotation?: number;
+    fillColor?: string;
+    strokeColor?: string;
+    strokeWidth?: number;
+    dashArray?: number[];
+    opacity?: number;
+    fillOpacity?: number;
+    strokeOpacity?: number;
+    flipHorizontal?: boolean;
+    flipVertical?: boolean;
+    properties?: Record<string, unknown>; // Custom shape drawing parameters; do not store functions
+    text?: string;
+    textColor?: string;
+    fontSize?: number;
   };
 }
 ```

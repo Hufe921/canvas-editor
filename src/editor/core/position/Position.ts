@@ -308,6 +308,11 @@ export class Position {
         .getTextBox()
         .getPositionListByContext(this.positionContext)
     }
+    if (this.positionContext.isShape) {
+      return this.draw
+        .getShape()
+        .getPositionListByContext(this.positionContext)
+    }
     if (this.positionContext.isFootnote) {
       return this.draw
         .getFootnote()
@@ -322,6 +327,11 @@ export class Position {
     if (this.positionContext.isTextBox) {
       return this.draw
         .getTextBox()
+        .getPositionListByContext(this.positionContext)
+    }
+    if (this.positionContext.isShape) {
+      return this.draw
+        .getShape()
         .getPositionListByContext(this.positionContext)
     }
     if (this.positionContext.isFootnote) {
@@ -693,8 +703,11 @@ export class Position {
             zone
           })
         }
-        // 文本框锚点不占版面，沿用上一位置信息
-        if (element.type === ElementType.TEXT_BOX) {
+        // 文本框和形状锚点不占版面，沿用上一位置信息
+        if (
+          element.type === ElementType.TEXT_BOX ||
+          element.type === ElementType.SHAPE
+        ) {
           const prePosition = positionList[positionList.length - 1]
           if (prePosition) {
             positionItem.metrics = prePosition.metrics
@@ -1320,6 +1333,10 @@ export class Position {
         .getTextBox()
         .getPositionByXY(x, y, curPageNo)
       if (textBoxPosition) return textBoxPosition
+      const shapePosition = this.draw
+        .getShape()
+        .getPositionByXY(x, y, curPageNo)
+      if (shapePosition) return shapePosition
       const footnotePosition = this._getFootnotePositionByXY(x, y, curPageNo)
       if (footnotePosition) return footnotePosition
     }
@@ -1851,6 +1868,8 @@ export class Position {
       footnoteId,
       isTextBox,
       isTextBoxObject,
+      isShape,
+      isShapeObject,
       trIndex,
       tdIndex,
       tdId,
@@ -1865,6 +1884,8 @@ export class Position {
       footnoteId,
       isTextBox: isTextBox || false,
       isTextBoxObject: isTextBoxObject || false,
+      isShape: isShape || false,
+      isShapeObject: isShapeObject || false,
       isCheckbox: isCheckbox || false,
       isRadio: isRadio || false,
       isControl: isControl || false,

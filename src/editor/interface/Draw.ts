@@ -51,6 +51,7 @@ export interface IDrawRowPayload {
   isDrawLineBreak?: boolean
   isDrawWhiteSpace?: boolean
   isDrawRange?: boolean
+  isRangeInPlace?: boolean
 }
 
 export interface IDrawFloatPayload {

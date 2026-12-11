@@ -88,6 +88,9 @@ import { WatermarkType, WatermarkLayer } from './dataset/enum/Watermark'
 import { INTERNAL_SHORTCUT_KEY } from './dataset/constant/Shortcut'
 import { IGraffitiData } from './interface/Graffiti'
 import { TextDirection } from './dataset/enum/TextDirection'
+import { ShapeCategory, ShapeType } from './dataset/enum/Shape'
+import { SHAPE_CATALOG } from './dataset/constant/Shape'
+import { getShapePathData } from './core/draw/particle/shape/ShapePath'
 
 export default class Editor {
   public command: Command
@@ -166,7 +169,8 @@ export default class Editor {
     this.register = new Register({
       contextMenu,
       shortcut,
-      i18n: draw.getI18n()
+      i18n: draw.getI18n(),
+      shape: draw.getShape()
     })
     // 注册销毁方法
     this.destroy = () => {
@@ -186,7 +190,8 @@ export {
   splitText,
   createDomFromElementList,
   getElementListByHTML,
-  getTextFromElementList
+  getTextFromElementList,
+  getShapePathData
 }
 
 // 对外常量
@@ -195,7 +200,8 @@ export {
   LETTER_CLASS,
   INTERNAL_CONTEXT_MENU_KEY,
   INTERNAL_SHORTCUT_KEY,
-  EDITOR_CLIPBOARD
+  EDITOR_CLIPBOARD,
+  SHAPE_CATALOG
 }
 
 // 对外枚举
@@ -244,7 +250,9 @@ export {
   CheckboxMarkType,
   WatermarkType,
   WatermarkLayer,
-  TextDirection
+  TextDirection,
+  ShapeType,
+  ShapeCategory
 }
 
 export type {

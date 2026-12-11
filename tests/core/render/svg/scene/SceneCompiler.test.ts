@@ -476,25 +476,23 @@ describe('SceneCompiler 路径、裁剪与图案', () => {
     expect(scene.children[1].children[0].attributes['clip-path']).toBeUndefined()
   })
 
-  it('没有 page 时将 clipPath 定义放到当前 group 作用域', () => {
+  it('clipPath 与文字共用局部坐标，避免重复应用变换', () => {
     const displayList = new DisplayList()
     displayList.beginGroup('content', 'group')
+    displayList.translate(2, 3)
     displayList.beginPath()
     displayList.rect(0, 0, 10, 10)
-    displayList.translate(2, 3)
     displayList.clip()
-    displayList.fillRect(0, 0, 1, 1)
+    displayList.fillText('shape text', 0, 0)
     displayList.endGroup()
 
     const group = new SceneCompiler().compile(displayList).children[0]
+    const text = group.children[0]
 
     expect(group.defs).toHaveLength(1)
-    expect(group.defs![0].children[0].attributes.transform).toBe(
-      'matrix(1 0 0 1 2 3)'
-    )
-    expect(group.children[0].attributes['clip-path']).toBe(
-      `url(#${group.defs![0].key})`
-    )
+    expect(group.defs![0].children[0].attributes.transform).toBeUndefined()
+    expect(text.attributes.transform).toBe('matrix(1 0 0 1 2 3)')
+    expect(text.attributes['clip-path']).toBe(`url(#${group.defs![0].key})`)
   })
 
   it('pattern 使用显式 resource/revision 去重定义并保留图片引用', () => {

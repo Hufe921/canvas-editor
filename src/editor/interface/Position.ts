@@ -24,6 +24,12 @@ export interface ICurrentPosition {
   textBoxValueIndex?: number
   // 文本框本身被选中（主文档上下文，光标闭合于锚点元素）
   isTextBoxObject?: boolean
+  // 光标位于形状文字内（数据下标为形状 valueList 下标）
+  isShape?: boolean
+  shapeId?: string
+  shapeValueIndex?: number
+  // 形状本身被选中（主文档上下文，光标闭合于锚点元素）
+  isShapeObject?: boolean
   isDirectHit?: boolean
   trIndex?: number
   tdIndex?: number
@@ -66,6 +72,8 @@ export interface IPositionContext {
   footnoteId?: string
   isTextBox?: boolean
   isTextBoxObject?: boolean
+  isShape?: boolean
+  isShapeObject?: boolean
   index?: number
   trIndex?: number
   tdIndex?: number

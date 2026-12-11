@@ -142,6 +142,11 @@ function dblclick(host: CanvasEvent, evt: MouseEvent) {
       return
     }
   }
+  // 双击形状进入文字编辑，使用画布光标而不是单词扩选
+  if (positionContext.isShapeObject || positionContext.isShape) {
+    draw.getShape().enterEdit(pointer.x, pointer.y, pointer.pageNo)
+    return
+  }
   // 复选/单选框双击时是切换选择状态，选中文本框时不扩选
   if (
     ((positionContext.isCheckbox || positionContext.isRadio) &&

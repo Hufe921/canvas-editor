@@ -1358,6 +1358,78 @@ instance.command.executeLocationTextBox(
 instance.command.executeDeleteTextBox()
 ```
 
+## executeInsertShape
+
+功能：插入内置或已注册的自定义形状并选中，返回形状 ID；插入失败时返回 `null`。
+
+```js
+const shapeId = instance.command.executeInsertShape({
+  id?: string,
+  type: ShapeType.RECT, // 或自定义形状 type
+  x?: number, // 相对所在页左上角
+  y?: number,
+  width?: number,
+  height?: number,
+  rotation?: number,
+  fillColor?: string,
+  strokeColor?: string,
+  strokeWidth?: number,
+  dashArray?: number[],
+  opacity?: number,
+  fillOpacity?: number,
+  strokeOpacity?: number,
+  flipHorizontal?: boolean,
+  flipVertical?: boolean,
+  text?: string,
+  textColor?: string,
+  fontSize?: number,
+  properties?: Record<string, unknown> // 自定义路径参数，随文档序列化
+})
+```
+
+自定义形状需先通过 `instance.register.shapeList` 注册，绘制函数不能放入 `properties` 或文档数据。
+
+## executeStartShape
+
+功能：进入拖曳绘制形状模式，返回是否开启成功。
+
+```js
+const isStarted = instance.command.executeStartShape(ShapeType.RECT)
+```
+
+## executeSetShapeProperties
+
+功能：根据形状 ID 更新类型、位置、尺寸、样式、文字或自定义路径参数。
+
+```js
+instance.command.executeSetShapeProperties({
+  id: shapeId,
+  fillColor: '#dbeafe',
+  strokeColor: '#2b6cb0',
+  strokeWidth: 2,
+  rotation: 45,
+  properties: { cut: 20 }
+})
+```
+
+## executeLocationShape
+
+功能：定位形状。默认选中形状对象；设置 `isSelectObject: false` 时进入形状文字编辑。
+
+```js
+instance.command.executeLocationShape(shapeId, {
+  isSelectObject: true
+})
+```
+
+## executeDeleteShape
+
+功能：删除当前选中的形状。
+
+```js
+instance.command.executeDeleteShape()
+```
+
 ## executeClearGraffiti
 
 功能：清空涂鸦信息

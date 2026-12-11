@@ -76,6 +76,8 @@ export function keydown(evt: KeyboardEvent, host: CanvasEvent) {
     host.clearPainterStyle()
     // 退出文本框编辑（改为选中文本框），已选中时取消选中
     draw.getTextBox().exitTextBox()
+    // 取消形状绘制或退出形状选中态
+    draw.getShape().exitShape()
     // 退出页眉页脚编辑
     const zoneManager = draw.getZone()
     if (!zoneManager.isMainActive()) {

@@ -152,6 +152,9 @@ export function mouseup(evt: MouseEvent, host: CanvasEvent) {
       !!cacheContext?.isTextBox !== !!positionContext.isTextBox ||
       (positionContext.isTextBox &&
         cacheContext?.index !== positionContext.index) ||
+      !!cacheContext?.isShape !== !!positionContext.isShape ||
+      (positionContext.isShape &&
+        cacheContext?.index !== positionContext.index) ||
       !!cacheContext?.isFootnote !== !!positionContext.isFootnote ||
       (positionContext.isFootnote &&
         cacheContext?.footnoteId !== positionContext.footnoteId)

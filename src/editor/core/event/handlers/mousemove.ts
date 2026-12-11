@@ -93,6 +93,9 @@ export function mousemove(evt: MouseEvent, host: CanvasEvent) {
     isTextBox,
     textBoxId,
     textBoxValueIndex,
+    isShape,
+    shapeId,
+    shapeValueIndex,
     tdValueIndex,
     tdIndex,
     trIndex,
@@ -109,14 +112,18 @@ export function mousemove(evt: MouseEvent, host: CanvasEvent) {
     footnoteId: startFootnoteId,
     isTextBox: startIsTextBox,
     textBoxId: startTextBoxId,
+    isShape: startIsShape,
+    shapeId: startShapeId,
     tdIndex: startTdIndex,
     trIndex: startTrIndex,
     tableId: startTableId
   } = host.mouseDownStartPosition
-  // 正文、文本框、脚注及各自之间的数据下标不共享，禁止跨上下文选区
+  // 正文、文本框、形状、脚注及各自之间的数据下标不共享，禁止跨上下文选区
   if (
     !!startIsTextBox !== !!isTextBox ||
     (isTextBox && startTextBoxId !== textBoxId) ||
+    !!startIsShape !== !!isShape ||
+    (isShape && startShapeId !== shapeId) ||
     !!startIsFootnote !== !!isFootnote ||
     (isFootnote && startFootnoteId !== footnoteId)
   ) {
@@ -124,11 +131,13 @@ export function mousemove(evt: MouseEvent, host: CanvasEvent) {
   }
   const endIndex = isTextBox
     ? textBoxValueIndex!
-    : isFootnote
-      ? footnoteValueIndex!
-      : isTable
-        ? tdValueIndex!
-        : index
+    : isShape
+      ? shapeValueIndex!
+      : isFootnote
+        ? footnoteValueIndex!
+        : isTable
+          ? tdValueIndex!
+          : index
   // 判断是否是表格跨行/列
   const rangeManager = draw.getRange()
   if (

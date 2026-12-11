@@ -1390,6 +1390,78 @@ Usage:
 instance.command.executeDeleteTextBox()
 ```
 
+## executeInsertShape
+
+Feature: Insert a built-in or registered custom shape and select it. Returns the shape ID, or `null` when insertion fails.
+
+```javascript
+const shapeId = instance.command.executeInsertShape({
+  id?: string,
+  type: ShapeType.RECT, // Or a custom shape type
+  x?: number, // Relative to the top-left of its page
+  y?: number,
+  width?: number,
+  height?: number,
+  rotation?: number,
+  fillColor?: string,
+  strokeColor?: string,
+  strokeWidth?: number,
+  dashArray?: number[],
+  opacity?: number,
+  fillOpacity?: number,
+  strokeOpacity?: number,
+  flipHorizontal?: boolean,
+  flipVertical?: boolean,
+  text?: string,
+  textColor?: string,
+  fontSize?: number,
+  properties?: Record<string, unknown> // Serialized custom path parameters
+})
+```
+
+Register custom shapes with `instance.register.shapeList` first. Draw functions must not be stored in `properties` or document data.
+
+## executeStartShape
+
+Feature: Enter drag-to-draw shape mode and return whether it was started successfully.
+
+```javascript
+const isStarted = instance.command.executeStartShape(ShapeType.RECT)
+```
+
+## executeSetShapeProperties
+
+Feature: Update the type, position, size, style, text, or custom path parameters of a shape by its ID.
+
+```javascript
+instance.command.executeSetShapeProperties({
+  id: shapeId,
+  fillColor: '#dbeafe',
+  strokeColor: '#2b6cb0',
+  strokeWidth: 2,
+  rotation: 45,
+  properties: { cut: 20 }
+})
+```
+
+## executeLocationShape
+
+Feature: Locate a shape. The shape object is selected by default. Set `isSelectObject: false` to edit its text.
+
+```javascript
+instance.command.executeLocationShape(shapeId, {
+  isSelectObject: true
+})
+```
+
+## executeDeleteShape
+
+Feature: Delete the currently selected shape.
+
+```javascript
+instance.command.executeDeleteShape()
+```
+
 ## executeClearGraffiti
 
 Feature: clear graffiti data

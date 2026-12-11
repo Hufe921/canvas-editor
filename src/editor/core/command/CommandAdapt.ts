@@ -185,6 +185,12 @@ import {
   ISetTextBoxPropertiesOption,
   ISetTextBoxValueOption
 } from '../../interface/TextBox'
+import {
+  IInsertShapeOption,
+  ILocationShapeOption,
+  ISetShapePropertiesOption
+} from '../../interface/Shape'
+import { ShapeType } from '../../dataset/enum/Shape'
 
 export class CommandAdapt {
   private draw: Draw
@@ -2260,7 +2266,8 @@ export class CommandAdapt {
       if (
         oldElement.type === ElementType.BLOCK ||
         oldElement.type === ElementType.IMAGE ||
-        oldElement.type === ElementType.LATEX
+        oldElement.type === ElementType.LATEX ||
+        oldElement.type === ElementType.SHAPE
       ) {
         elementList[index] = {
           ...oldElement,
@@ -3174,6 +3181,26 @@ export class CommandAdapt {
 
   public deleteTextBox() {
     this.draw.getTextBox().deleteTextBox()
+  }
+
+  public insertShape(payload: IInsertShapeOption) {
+    return this.draw.getShape().insertShape(payload)
+  }
+
+  public startShape(type: ShapeType | string) {
+    return this.draw.getShape().startShape(type)
+  }
+
+  public setShapeProperties(payload: ISetShapePropertiesOption) {
+    this.draw.getShape().setShapeProperties(payload)
+  }
+
+  public locationShape(id: string, options?: ILocationShapeOption) {
+    this.draw.getShape().locationShape(id, options)
+  }
+
+  public deleteShape() {
+    this.draw.getShape().deleteShape()
   }
 
   public setAreaValue(payload: ISetAreaValueOption) {

@@ -71,7 +71,6 @@ export function backspace(evt: KeyboardEvent, host: CanvasEvent) {
   // 可输入性验证
   const rangeManager = draw.getRange()
   if (!rangeManager.getIsCanInput()) return
-  // 隐藏元素删除 / 跳过留痕删除元素
   if (rangeManager.getIsCollapsed()) {
     backspaceHideElement(host)
   }
@@ -174,9 +173,9 @@ export function backspace(evt: KeyboardEvent, host: CanvasEvent) {
       draw.deleteElementList(elementList, index, 1)
     }
     curIndex = isCollapsed ? index - 1 : startIndex
-    // 删除选中的文本框后退出选中态
+    // 删除选中的浮动对象后退出选中态
     const positionContext = draw.getPosition().getPositionContext()
-    if (positionContext.isTextBoxObject) {
+    if (positionContext.isTextBoxObject || positionContext.isShapeObject) {
       draw.getPosition().setPositionContext({
         isTable: false,
         index: curIndex

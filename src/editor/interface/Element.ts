@@ -17,6 +17,7 @@ import { IPadding } from './Common'
 import { IControl } from './Control'
 import { IRadio } from './Radio'
 import { ITextDecoration } from './Text'
+import { IShapeElement } from './Shape'
 import { ITitle } from './Title'
 import { IColgroup } from './table/Colgroup'
 import { ITd } from './table/Td'
@@ -278,7 +279,8 @@ export type IElement = IElementBasic &
   ILabelElement &
   IPageBreakElement &
   IFootnoteElement &
-  ITextBoxElement
+  ITextBoxElement &
+  IShapeElement
 
 export interface IElementMetrics {
   width: number

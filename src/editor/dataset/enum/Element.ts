@@ -19,5 +19,6 @@ export enum ElementType {
   LIST = 'list',
   LABEL = 'label',
   FOOTNOTE = 'footnote',
-  TEXT_BOX = 'textBox'
+  TEXT_BOX = 'textBox',
+  SHAPE = 'shape'
 }

@@ -283,6 +283,22 @@
           <i title="图片"></i>
           <input type="file" id="image" accept=".png, .jpg, .jpeg, .svg, .gif">
         </div>
+        <div class="menu-item__shape" title="插入形状">
+          <i title="插入形状">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="1.5" y="2" width="8" height="7" rx="1" fill="none" stroke="#3D4757" stroke-width="1"></rect>
+              <circle cx="10.5" cy="10.5" r="4" fill="none" stroke="#3D4757" stroke-width="1"></circle>
+            </svg>
+          </i>
+          <div class="shape-panel">
+            <div class="shape-panel__tip">选择形状后在文档中拖曳绘制，Esc 取消</div>
+            <div class="shape-catalog"></div>
+            <div class="shape-format">
+              <div class="shape-format__title">形状格式</div>
+              <div class="shape-format__actions"><button type="button" data-shape-flip="horizontal">水平翻转</button><button type="button" data-shape-flip="vertical">垂直翻转</button><button type="button" data-shape-delete>删除</button></div>
+            </div>
+          </div>
+        </div>
         <div class="menu-item__hyperlink">
           <i title="超链接"></i>
         </div>

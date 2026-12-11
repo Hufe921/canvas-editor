@@ -111,6 +111,11 @@ export class Command {
   public executeSetTextBoxProperties: CommandAdapt['setTextBoxProperties']
   public executeLocationTextBox: CommandAdapt['locationTextBox']
   public executeDeleteTextBox: CommandAdapt['deleteTextBox']
+  public executeInsertShape: CommandAdapt['insertShape']
+  public executeStartShape: CommandAdapt['startShape']
+  public executeSetShapeProperties: CommandAdapt['setShapeProperties']
+  public executeLocationShape: CommandAdapt['locationShape']
+  public executeDeleteShape: CommandAdapt['deleteShape']
   public getFootnoteValue: CommandAdapt['getFootnoteValue']
   public executeSetAreaValue: CommandAdapt['setAreaValue']
   public executeSetAreaProperties: CommandAdapt['setAreaProperties']
@@ -588,6 +593,27 @@ export class Command {
     this.executeDeleteTextBox = this.wrap(
       'executeDeleteTextBox',
       adapt.deleteTextBox.bind(adapt)
+    )
+    // 形状
+    this.executeInsertShape = this.wrap(
+      'executeInsertShape',
+      adapt.insertShape.bind(adapt)
+    )
+    this.executeStartShape = this.wrap(
+      'executeStartShape',
+      adapt.startShape.bind(adapt)
+    )
+    this.executeSetShapeProperties = this.wrap(
+      'executeSetShapeProperties',
+      adapt.setShapeProperties.bind(adapt)
+    )
+    this.executeLocationShape = this.wrap(
+      'executeLocationShape',
+      adapt.locationShape.bind(adapt)
+    )
+    this.executeDeleteShape = this.wrap(
+      'executeDeleteShape',
+      adapt.deleteShape.bind(adapt)
     )
     // 涂鸦
     this.executeClearGraffiti = this.wrap(

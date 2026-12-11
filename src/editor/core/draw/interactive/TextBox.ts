@@ -660,7 +660,8 @@ export class TextBox {
         keyContext: { containerKey },
         // 仅文本框内容处于编辑态时绘制其选区
         isDrawRange:
-          !!positionContext.isTextBox && positionContext.index === layout.index
+          !!positionContext.isTextBox && positionContext.index === layout.index,
+        isRangeInPlace: true
       })
       ctx.endGroup?.()
       ctx.restore()

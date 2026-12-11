@@ -163,6 +163,8 @@ import { ParagraphDragParticle } from './particle/ParagraphDragParticle'
 import { Footnote } from './interactive/Footnote'
 import { TextBox } from './interactive/TextBox'
 import { TextBoxTool } from './interactive/TextBoxTool'
+import { ShapeParticle } from './particle/shape/ShapeParticle'
+import { ShapeTool } from './particle/shape/ShapeTool'
 
 export class Draw {
   private container: HTMLDivElement
@@ -245,6 +247,8 @@ export class Draw {
   private footnote: Footnote
   private textBox: TextBox
   private textBoxTool: TextBoxTool
+  private shape: ShapeParticle
+  private shapeTool: ShapeTool
 
   private LETTER_REG: RegExp
   private WORD_LIKE_REG: RegExp
@@ -373,6 +377,8 @@ export class Draw {
     this.footnote = new Footnote(this)
     this.textBox = new TextBox(this)
     this.textBoxTool = new TextBoxTool(this)
+    this.shape = new ShapeParticle(this)
+    this.shapeTool = new ShapeTool(this)
 
     const { letterClass } = options
     this.LETTER_REG = new RegExp(`[${letterClass.join('')}]`)
@@ -664,6 +670,13 @@ export class Draw {
         return layout.innerWidth / this.options.scale
       }
     }
+    if (positionContext.isShape) {
+      const layout = this.shape.getLayoutByContext(
+        this.getOriginalElementList(),
+        positionContext
+      )
+      if (layout) return layout.innerWidth / this.options.scale
+    }
     if (positionContext.isTable) {
       const elementList = this.getOriginalElementList()
       const td = this.position.getTableTdByContext(elementList, positionContext)
@@ -877,6 +890,9 @@ export class Draw {
     if (positionContext.isTextBox) {
       return this.textBox.getRowListByContext(positionContext)
     }
+    if (positionContext.isShape) {
+      return this.shape.getRowListByContext(positionContext)
+    }
     if (positionContext.isFootnote) {
       return this.footnote.getVisibleRowListByContext(positionContext)
     }
@@ -919,6 +935,14 @@ export class Draw {
 
   public getTextBoxTool(): TextBoxTool {
     return this.textBoxTool
+  }
+
+  public getShape(): ShapeParticle {
+    return this.shape
+  }
+
+  public getShapeTool(): ShapeTool {
+    return this.shapeTool
   }
 
   public getAreaTool(): AreaTool {
@@ -999,6 +1023,9 @@ export class Draw {
     if (positionContext.isTextBox) {
       return this.textBox.getValueListByContext(elementList, positionContext)
     }
+    if (positionContext.isShape) {
+      return this.shape.getValueListByContext(elementList, positionContext)
+    }
     if (positionContext.isFootnote) {
       return this.footnote.getValueListByContext(elementList, positionContext)
     }
@@ -1014,6 +1041,9 @@ export class Draw {
         this.elementList,
         positionContext
       )
+    }
+    if (positionContext.isShape) {
+      return this.shape.getValueListByContext(this.elementList, positionContext)
     }
     if (positionContext.isFootnote) {
       return this.footnote.getValueListByContext(
@@ -2054,7 +2084,8 @@ export class Draw {
       keyContext = {},
       isDrawLineBreak = !lineBreak.disabled,
       isDrawWhiteSpace = !whiteSpace.disabled,
-      isDrawRange = true
+      isDrawRange = true,
+      isRangeInPlace = false
     } = payload
     const isPrintMode = this.isPrintMode()
     const isGraffitiMode = this.isGraffitiMode()
@@ -2151,8 +2182,11 @@ export class Draw {
         } else if (element.type === ElementType.LATEX) {
           this.textParticle.complete()
           this.laTexParticle.render(ctx, element, x, y + offsetY)
-        } else if (element.type === ElementType.TEXT_BOX) {
-          // 文本框在前景层单独绘制
+        } else if (
+          element.type === ElementType.TEXT_BOX ||
+          element.type === ElementType.SHAPE
+        ) {
+          // 浮动对象在前景层单独绘制
           this.textParticle.complete()
         } else if (element.type === ElementType.TABLE) {
           // 表格可视顶部：独占行表格贴行顶，非独占行表格按行内盒子垂直对齐定位
@@ -2622,7 +2656,10 @@ export class Draw {
             isCrossRowCol &&
             tableRangeElement &&
             tableRangeElement.id === tableId))
-      ctx.beginGroup?.(buildLayerKey(pageNo, 'selection'), 'layer')
+      ctx.beginGroup?.(
+        buildLayerKey(pageNo, 'selection'),
+        isRangeInPlace ? 'group' : 'layer'
+      )
       if (hasRange) {
         ctx.beginGroup?.(`${rowKey}:selection`, 'group')
         if (visualRangeRects) {
@@ -2772,8 +2809,10 @@ export class Draw {
       startIndex: index,
       innerWidth,
       zone: EditorZone.MAIN,
-      // 文本框内的选区下标为 valueList 下标，不作用于正文
-      isDrawRange: !this.position.getPositionContext().isTextBox
+      // 文本框和形状内的选区下标为各自 valueList 下标，不作用于正文
+      isDrawRange:
+        !this.position.getPositionContext().isTextBox &&
+        !this.position.getPositionContext().isShape
     })
     if (this.getIsPagingMode()) {
       this.footnote.render(ctx, pageNo)
@@ -2797,8 +2836,9 @@ export class Draw {
       pageNo,
       imgDisplays: [ImageDisplay.FLOAT_TOP, ImageDisplay.SURROUND]
     })
-    // 渲染文本框
+    // 渲染文本框和形状
     this.textBox.render(ctx, pageNo)
+    this.shape.render(ctx, pageNo)
     ctx.endGroup()
     ctx.beginGroup(buildLayerKey(pageNo, 'search'), 'layer')
     // 搜索匹配绘制
@@ -3003,8 +3043,9 @@ export class Draw {
       })
       // 区域信息
       this.area.compute()
-      // 文本框信息
+      // 文本框和形状信息
       this.textBox.compute(!!incrementalResult)
+      this.shape.compute()
       if (!this.isPrintMode()) {
         // 搜索信息
         const searchKeyword = this.search.getSearchKeyword()
@@ -3106,8 +3147,9 @@ export class Draw {
       if (isCompute && !this.isReadonly()) {
         this.areaTool.render()
       }
-      // 文本框工具重新渲染
+      // 文本框和形状工具重新渲染
       this.textBoxTool.render()
+      this.shapeTool.render()
       // 页眉指示器重新渲染
       if (isCompute && !this.zone.isMainActive()) {
         this.zone.drawZoneIndicator()
@@ -3163,8 +3205,9 @@ export class Draw {
     }
     // 光标位置确定后重新锚定区域工具
     this.areaTool.render()
-    // 选中整个文本框时不展示光标
-    let isShowCursor = !positionContext.isTextBoxObject
+    // 选中整个浮动对象时不展示光标
+    let isShowCursor =
+      !positionContext.isTextBoxObject && !positionContext.isShapeObject
     // 定位到图片元素并且位置发生变化
     if (
       curIndex !== undefined &&
@@ -3253,6 +3296,7 @@ export class Draw {
 
   public destroy() {
     this.pageLayout.destroy()
+    this.shapeTool.destroy()
     this.container.remove()
     this.globalEvent.removeEvent()
     this.scrollObserver.removeEvent()
@@ -3271,8 +3315,10 @@ export class Draw {
     this.getTableTool().dispose()
     // 区域工具组件
     this.getAreaTool().dispose()
-    // 文本框工具组件
+    // 文本框和形状工具组件
     this.textBoxTool.dispose()
+    this.shape.cancelShape()
+    this.shapeTool.dispose()
     // 超链接弹窗
     this.getHyperlinkParticle().clearHyperlinkPopup()
     // 悬浮提示弹窗

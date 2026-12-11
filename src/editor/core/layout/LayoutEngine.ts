@@ -319,10 +319,17 @@ export class LayoutEngine {
         metrics.height = preElement?.metrics.height || defaultSize * scale
         metrics.boundingBoxAscent = preElement?.metrics.boundingBoxAscent || 0
         metrics.boundingBoxDescent = preElement?.metrics.boundingBoxDescent || 0
-      } else if (element.type === ElementType.TEXT_BOX) {
-        // 文本框锚点不占版面，内容由文本框管理器独立排版
+      } else if (
+        element.type === ElementType.TEXT_BOX ||
+        element.type === ElementType.SHAPE
+      ) {
+        // 浮动对象锚点不占版面，内容由各自管理器独立绘制
         if (isMainElementList) {
-          draw.getTextBox().computeAnchor(element)
+          if (element.type === ElementType.TEXT_BOX) {
+            draw.getTextBox().computeAnchor(element)
+          } else {
+            draw.getShape().computeAnchor(element)
+          }
         }
       } else if (
         element.type === ElementType.IMAGE ||

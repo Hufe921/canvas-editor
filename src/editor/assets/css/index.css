@@ -5,6 +5,7 @@
 @import './table/table.css';
 @import './area/area.css';
 @import './text-box/text-box.css';
+@import './shape/shape.css';
 @import './resizer/resizer.css';
 @import './previewer/previewer.css';
 @import './contextmenu/contextmenu.css';

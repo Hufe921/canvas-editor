@@ -38,6 +38,9 @@ function dragover(evt: DragEvent | MouseEvent, host: CanvasEvent) {
       !!cacheContext?.isTextBox !== !!positionContext.isTextBox ||
       (positionContext.isTextBox &&
         cacheContext?.index !== positionContext.index) ||
+      !!cacheContext?.isShape !== !!positionContext.isShape ||
+      (positionContext.isShape &&
+        cacheContext?.index !== positionContext.index) ||
       !!cacheContext?.isFootnote !== !!positionContext.isFootnote ||
       (positionContext.isFootnote &&
         cacheContext?.footnoteId !== positionContext.footnoteId)
@@ -50,16 +53,20 @@ function dragover(evt: DragEvent | MouseEvent, host: CanvasEvent) {
       footnoteValueIndex,
       isTextBox,
       textBoxValueIndex,
+      isShape,
+      shapeValueIndex,
       tdValueIndex,
       index
     } = positionContext
     const curIndex = isTextBox
       ? textBoxValueIndex!
-      : isFootnote
-        ? footnoteValueIndex!
-        : isTable
-          ? tdValueIndex!
-          : index
+      : isShape
+        ? shapeValueIndex!
+        : isFootnote
+          ? footnoteValueIndex!
+          : isTable
+            ? tdValueIndex!
+            : index
     if (~index) {
       const currentPositionList = position.getPositionList()
       rangeManager.setRange(curIndex, curIndex)

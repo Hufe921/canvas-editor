@@ -124,7 +124,9 @@ export function del(evt: KeyboardEvent, host: CanvasEvent) {
     const positionContext = position.getPositionContext()
     if (
       isCollapsed &&
-      (positionContext.isFootnote || positionContext.isTextBox) &&
+      (positionContext.isFootnote ||
+        positionContext.isTextBox ||
+        positionContext.isShape) &&
       index >= position.getPositionList().length - 1
     ) {
       return
@@ -132,8 +134,11 @@ export function del(evt: KeyboardEvent, host: CanvasEvent) {
     if (positionContext.isDirectHit && positionContext.isImage) {
       draw.deleteElementList(elementList, index, 1)
       curIndex = index - 1
-    } else if (isCollapsed && positionContext.isTextBoxObject) {
-      // 选中文本框时直接删除整个文本框
+    } else if (
+      isCollapsed &&
+      (positionContext.isTextBoxObject || positionContext.isShapeObject)
+    ) {
+      // 选中文本框或形状时直接删除整个浮动对象
       draw.deleteElementList(elementList, index, 1)
       curIndex = Math.max(index - 1, 0)
       position.setPositionContext({ isTable: false, index: curIndex })
