@@ -19,6 +19,7 @@ import { controlMenus } from './menus/controlMenus'
 import { globalMenus } from './menus/globalMenus'
 import { hyperlinkMenus } from './menus/hyperlinkMenus'
 import { imageMenus } from './menus/imageMenus'
+import { shapeMenus } from './menus/shapeMenus'
 import { tableMenus } from './menus/tableMenus'
 
 interface IRenderPayload {
@@ -55,6 +56,7 @@ export class ContextMenu {
       ...globalMenus,
       ...tableMenus,
       ...imageMenus,
+      ...shapeMenus,
       ...controlMenus,
       ...hyperlinkMenus
     ]

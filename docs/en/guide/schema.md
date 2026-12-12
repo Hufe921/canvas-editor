@@ -150,7 +150,10 @@ interface IElement {
   // picture
   imgDisplay?: {
     INLINE = 'inline',
-    BLOCK = 'block'
+    BLOCK = 'block',
+    SURROUND = 'surround',
+    FLOAT_TOP = 'float-top',
+    FLOAT_BOTTOM = 'float-bottom'
   }
   imgFloatPosition?: {
     x: number;
@@ -232,7 +235,7 @@ interface IElement {
     borderWidth?: number;
     backgroundColor?: string; // Defaults to #F5F8FF, set to transparent to show the body text behind
   };
-  // shape: the anchor takes no layout space, text is stored in valueList, width/height are the shape size
+  // shape: text is stored in valueList, width/height are the shape size; by default it floats above text and the anchor takes no layout space, inline modes flow with text
   shape?: {
     type: ShapeType | string; // Built-in shape type or a registered custom shape type
     x?: number; // Relative to the top-left of its page, defaults to the anchor position
@@ -251,6 +254,13 @@ interface IElement {
     text?: string;
     textColor?: string;
     fontSize?: number;
+  };
+  // Shape display mode, defaults to floating above text
+  shapeDisplay?: {
+    BLOCK = 'block', // Embed: flows with text
+    INLINE = 'inline', // Up down: occupies its own line
+    FLOAT_TOP = 'float-top', // Float above text
+    FLOAT_BOTTOM = 'float-bottom' // Float below text
   };
 }
 ```

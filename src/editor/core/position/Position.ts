@@ -36,7 +36,8 @@ import { EventBusMap } from '../../interface/EventBus'
 import {
   getFirstLineIndentElement,
   getIsBlockElement,
-  getIsEmbedTable
+  getIsEmbedTable,
+  getIsShapeInFlow
 } from '../../utils/element'
 
 function isPointInRotatedRect(
@@ -309,9 +310,7 @@ export class Position {
         .getPositionListByContext(this.positionContext)
     }
     if (this.positionContext.isShape) {
-      return this.draw
-        .getShape()
-        .getPositionListByContext(this.positionContext)
+      return this.draw.getShape().getPositionListByContext(this.positionContext)
     }
     if (this.positionContext.isFootnote) {
       return this.draw
@@ -330,9 +329,7 @@ export class Position {
         .getPositionListByContext(this.positionContext)
     }
     if (this.positionContext.isShape) {
-      return this.draw
-        .getShape()
-        .getPositionListByContext(this.positionContext)
+      return this.draw.getShape().getPositionListByContext(this.positionContext)
     }
     if (this.positionContext.isFootnote) {
       return this.draw
@@ -631,7 +628,10 @@ export class Position {
           !traceParticle.isTraceHidden(element) &&
           ((element.imgDisplay !== ImageDisplay.INLINE &&
             element.type === ElementType.IMAGE) ||
-            element.type === ElementType.LATEX)
+            element.type === ElementType.LATEX ||
+            // 嵌入型形状与普通行内图片同款偏移
+            (getIsShapeInFlow(element) &&
+              element.shapeDisplay !== ImageDisplay.INLINE))
             ? curRow.ascent - metrics.height
             : curRow.ascent
         if (visualXList) x = visualXList[j]
@@ -703,10 +703,10 @@ export class Position {
             zone
           })
         }
-        // 文本框和形状锚点不占版面，沿用上一位置信息
+        // 文本框和浮动形状锚点不占版面，沿用上一位置信息
         if (
           element.type === ElementType.TEXT_BOX ||
-          element.type === ElementType.SHAPE
+          (element.type === ElementType.SHAPE && !getIsShapeInFlow(element))
         ) {
           const prePosition = positionList[positionList.length - 1]
           if (prePosition) {
@@ -1335,7 +1335,7 @@ export class Position {
       if (textBoxPosition) return textBoxPosition
       const shapePosition = this.draw
         .getShape()
-        .getPositionByXY(x, y, curPageNo)
+        .getPositionByXY(x, y, curPageNo, [ImageDisplay.FLOAT_TOP])
       if (shapePosition) return shapePosition
       const footnotePosition = this._getFootnotePositionByXY(x, y, curPageNo)
       if (footnotePosition) return footnotePosition
@@ -1347,6 +1347,16 @@ export class Position {
         imgDisplays: [ImageDisplay.FLOAT_TOP, ImageDisplay.SURROUND]
       })
       if (floatTopPosition) return floatTopPosition
+    }
+    // 验证行内形状：点击选中形状对象而非落光标
+    if (!isTable && isMainActive && !payload.elementList) {
+      const flowShapePosition = this.draw
+        .getShape()
+        .getPositionByXY(x, y, curPageNo, [
+          ImageDisplay.BLOCK,
+          ImageDisplay.INLINE
+        ])
+      if (flowShapePosition) return flowShapePosition
     }
     // 普通元素
     for (let j = 0; j < positionList.length; j++) {
@@ -1538,6 +1548,13 @@ export class Position {
         imgDisplays: [ImageDisplay.FLOAT_BOTTOM]
       })
       if (floatBottomPosition) return floatBottomPosition
+      // 衬底形状点文字优先，点空白才命中
+      if (isMainActive && !payload.elementList) {
+        const floatBottomShapePosition = this.draw
+          .getShape()
+          .getPositionByXY(x, y, curPageNo, [ImageDisplay.FLOAT_BOTTOM])
+        if (floatBottomShapePosition) return floatBottomShapePosition
+      }
     }
     // 非命中区域
     let isLastArea = false

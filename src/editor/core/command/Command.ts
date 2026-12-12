@@ -116,6 +116,7 @@ export class Command {
   public executeSetShapeProperties: CommandAdapt['setShapeProperties']
   public executeLocationShape: CommandAdapt['locationShape']
   public executeDeleteShape: CommandAdapt['deleteShape']
+  public executeChangeShapeDisplay: CommandAdapt['changeShapeDisplay']
   public getFootnoteValue: CommandAdapt['getFootnoteValue']
   public executeSetAreaValue: CommandAdapt['setAreaValue']
   public executeSetAreaProperties: CommandAdapt['setAreaProperties']
@@ -614,6 +615,10 @@ export class Command {
     this.executeDeleteShape = this.wrap(
       'executeDeleteShape',
       adapt.deleteShape.bind(adapt)
+    )
+    this.executeChangeShapeDisplay = this.wrap(
+      'executeChangeShapeDisplay',
+      adapt.changeShapeDisplay.bind(adapt)
     )
     // 涂鸦
     this.executeClearGraffiti = this.wrap(

@@ -4,6 +4,7 @@ import { EditorMode, EditorZone } from '../../../../dataset/enum/Editor'
 import type { DeepRequired } from '../../../../interface/Common'
 import type { IEditorOption } from '../../../../interface/Editor'
 import { clamp } from '../../../../utils'
+import { getIsShapeInFlow } from '../../../../utils/element'
 import { getRotatedRectSize } from '../../../../utils/image'
 import { Draw } from '../../Draw'
 import type { IShapeLayout } from './ShapeParticle'
@@ -208,6 +209,8 @@ export class ShapeTool {
 
   public startMove(evt: MouseEvent) {
     this.render()
+    // 行内形状随文字排版，不支持自由拖动
+    if (this.layout && getIsShapeInFlow(this.layout.element)) return
     this._startMove(evt)
   }
 
@@ -361,7 +364,7 @@ export class ShapeTool {
           shape.x !== startRect.x ||
           shape.y !== startRect.y
         ) {
-          this._commit()
+          this._commit(getIsShapeInFlow(element))
         }
       },
       { once: true }
@@ -401,7 +404,7 @@ export class ShapeTool {
         document.removeEventListener('mousemove', mousemoveFn)
         document.body.style.cursor = ''
         if ((layout.element.shape!.rotation || 0) !== startRotation) {
-          this._commit()
+          this._commit(getIsShapeInFlow(layout.element))
         }
       },
       { once: true }
@@ -411,8 +414,10 @@ export class ShapeTool {
   private _refresh() {
     if (!this.layout) return
     this.draw.getShape().refreshLayout(this.layout)
+    // 行内形状尺寸变化影响文字排版，需实时重算
+    const isCompute = getIsShapeInFlow(this.layout.element)
     this.draw.render({
-      isCompute: false,
+      isCompute,
       isSubmitHistory: false,
       isSetCursor: false
     })

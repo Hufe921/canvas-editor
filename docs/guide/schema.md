@@ -150,7 +150,10 @@ interface IElement {
   // 图片
   imgDisplay?: {
     INLINE = 'inline',
-    BLOCK = 'block'
+    BLOCK = 'block',
+    SURROUND = 'surround',
+    FLOAT_TOP = 'float-top',
+    FLOAT_BOTTOM = 'float-bottom'
   }
   imgFloatPosition?: {
     x: number;
@@ -232,7 +235,7 @@ interface IElement {
     borderWidth?: number;
     backgroundColor?: string; // 默认 #F5F8FF，设为 transparent 透出正文
   };
-  // 形状：锚点不占版面，文字存放在 valueList，width/height 为形状尺寸
+  // 形状：文字存放在 valueList，width/height 为形状尺寸；缺省浮于文字上方锚点不占版面，行内模式随文字排版
   shape?: {
     type: ShapeType | string; // 内置形状类型或已注册的自定义形状类型
     x?: number; // 相对所在页左上角，缺省取锚点位置
@@ -251,6 +254,13 @@ interface IElement {
     text?: string;
     textColor?: string;
     fontSize?: number;
+  };
+  // 形状显示模式，缺省浮于文字上方
+  shapeDisplay?: {
+    BLOCK = 'block', // 嵌入型：随文字排版
+    INLINE = 'inline', // 上下型：独占一行
+    FLOAT_TOP = 'float-top', // 浮于文字上方
+    FLOAT_BOTTOM = 'float-bottom' // 衬于文字下方
   };
 }
 ```

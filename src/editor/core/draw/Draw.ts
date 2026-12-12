@@ -118,7 +118,11 @@ import { CheckboxParticle } from './particle/CheckboxParticle'
 import { RadioParticle } from './particle/RadioParticle'
 import { DeepRequired, IPadding } from '../../interface/Common'
 import { ControlComponent } from '../../dataset/enum/Control'
-import { formatElementList, getIsEmbedTable } from '../../utils/element'
+import {
+  formatElementList,
+  getIsEmbedTable,
+  getIsShapeInFlow
+} from '../../utils/element'
 import { getTableTopOffset } from '../../utils/table'
 import { WorkerManager } from '../worker/WorkerManager'
 import { Previewer } from './particle/previewer/Previewer'
@@ -2182,11 +2186,14 @@ export class Draw {
         } else if (element.type === ElementType.LATEX) {
           this.textParticle.complete()
           this.laTexParticle.render(ctx, element, x, y + offsetY)
-        } else if (
-          element.type === ElementType.TEXT_BOX ||
-          element.type === ElementType.SHAPE
-        ) {
-          // 浮动对象在前景层单独绘制
+        } else if (element.type === ElementType.SHAPE) {
+          this.textParticle.complete()
+          // 行内形状随文字绘制，浮动形状在浮动层单独绘制
+          if (getIsShapeInFlow(element)) {
+            this.shape.renderInline(ctx, element, x, y + offsetY)
+          }
+        } else if (element.type === ElementType.TEXT_BOX) {
+          // 文本框在前景层单独绘制
           this.textParticle.complete()
         } else if (element.type === ElementType.TABLE) {
           // 表格可视顶部：独占行表格贴行顶，非独占行表格按行内盒子垂直对齐定位
@@ -2791,6 +2798,7 @@ export class Draw {
       pageNo,
       imgDisplays: [ImageDisplay.FLOAT_BOTTOM]
     })
+    this.shape.render(ctx, pageNo, [ImageDisplay.FLOAT_BOTTOM])
     ctx.endGroup()
     ctx.beginGroup(buildLayerKey(pageNo, 'control-highlight'), 'layer')
     // 控件高亮
@@ -2838,7 +2846,7 @@ export class Draw {
     })
     // 渲染文本框和形状
     this.textBox.render(ctx, pageNo)
-    this.shape.render(ctx, pageNo)
+    this.shape.render(ctx, pageNo, [ImageDisplay.FLOAT_TOP])
     ctx.endGroup()
     ctx.beginGroup(buildLayerKey(pageNo, 'search'), 'layer')
     // 搜索匹配绘制

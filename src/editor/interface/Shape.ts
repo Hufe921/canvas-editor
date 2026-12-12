@@ -1,3 +1,4 @@
+import type { ImageDisplay } from '../dataset/enum/Common'
 import type { ShapeCategory, ShapeType } from '../dataset/enum/Shape'
 
 export interface IShapePathContext {
@@ -67,6 +68,8 @@ export interface IShapeAttr {
 
 export interface IShapeElement {
   shape?: IShapeAttr
+  // 形状显示模式，缺省浮于文字上方
+  shapeDisplay?: ImageDisplay
 }
 
 export interface IInsertShapeOption extends Partial<Omit<IShapeAttr, 'type'>> {

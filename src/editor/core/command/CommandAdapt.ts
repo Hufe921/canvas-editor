@@ -3203,6 +3203,24 @@ export class CommandAdapt {
     this.draw.getShape().deleteShape()
   }
 
+  public changeShapeDisplay(element: IElement, display: ImageDisplay) {
+    if (element.shapeDisplay === display) return
+    element.shapeDisplay = display
+    // 切换为浮动模式时，以锚点当前位置作为浮动起点
+    if (
+      display === ImageDisplay.FLOAT_TOP ||
+      display === ImageDisplay.FLOAT_BOTTOM
+    ) {
+      const { scale } = this.options
+      const index = this.draw.getOriginalElementList().indexOf(element)
+      const position = this.position.getOriginalPositionList()[index]
+      const [x, y] = position?.coordinate.leftTop || [0, 0]
+      element.shape!.x = x / scale
+      element.shape!.y = (y + (position?.ascent || 0)) / scale
+    }
+    this.draw.render({ isSetCursor: false })
+  }
+
   public setAreaValue(payload: ISetAreaValueOption) {
     return this.draw.getArea().setAreaValue(payload)
   }

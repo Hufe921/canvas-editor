@@ -5,6 +5,7 @@ import {
   SHAPE_DEFAULT_SIZE,
   SHAPE_MIN_SIZE
 } from '../../../../dataset/constant/Shape'
+import { ImageDisplay } from '../../../../dataset/enum/Common'
 import { EditorZone } from '../../../../dataset/enum/Editor'
 import { ElementType } from '../../../../dataset/enum/Element'
 import { RowFlex } from '../../../../dataset/enum/Row'
@@ -25,7 +26,8 @@ import type {
   ISetShapePropertiesOption
 } from '../../../../interface/Shape'
 import { clamp, getUUID } from '../../../../utils'
-import { formatElementList } from '../../../../utils/element'
+import { formatElementList, getIsShapeInFlow } from '../../../../utils/element'
+import { getRotatedRectSize } from '../../../../utils/image'
 import { getNearestBidiCaret } from '../../../bidi/resolver/BidiCaret'
 import type { IRenderContext } from '../../../render/model/RenderContext'
 import { Draw } from '../../Draw'
@@ -178,6 +180,17 @@ export class ShapeParticle {
     return element.valueList
   }
 
+  // 行内占位为旋转外接框，本体在外接框内居中
+  private _applyInlinePosition(layout: IShapeLayout, x: number, y: number) {
+    const outerSize = getRotatedRectSize(
+      layout.width,
+      layout.height,
+      layout.element.shape?.rotation || 0
+    )
+    layout.x = x + (outerSize.width - layout.width) / 2
+    layout.y = y + (outerSize.height - layout.height) / 2
+  }
+
   public refreshLayout(layout: IShapeLayout) {
     const { element } = layout
     const shape = element.shape
@@ -187,7 +200,18 @@ export class ShapeParticle {
       Math.max(element.width || SHAPE_DEFAULT_SIZE, SHAPE_MIN_SIZE) * scale
     layout.height =
       Math.max(element.height || SHAPE_DEFAULT_HEIGHT, SHAPE_MIN_SIZE) * scale
-    if (shape.x === undefined || shape.y === undefined) {
+    if (getIsShapeInFlow(element)) {
+      // 行内形状坐标取自行内排版位置（含行内垂直偏移）
+      const anchorPosition = this.draw.getPosition().getOriginalPositionList()[
+        layout.index
+      ]
+      const [anchorX, anchorY] = anchorPosition?.coordinate.leftTop || [0, 0]
+      this._applyInlinePosition(
+        layout,
+        anchorX,
+        anchorY + (anchorPosition?.ascent || 0)
+      )
+    } else if (shape.x === undefined || shape.y === undefined) {
       const anchorPosition = this.draw.getPosition().getOriginalPositionList()[
         layout.index
       ]
@@ -329,7 +353,8 @@ export class ShapeParticle {
   public getPositionByXY(
     x: number,
     y: number,
-    pageNo: number
+    pageNo: number,
+    displays?: ImageDisplay[]
   ): ICurrentPosition | null {
     const pageLayoutList = this.getPageLayoutList(pageNo)
     const positionContext = this.draw.getPosition().getPositionContext()
@@ -337,6 +362,12 @@ export class ShapeParticle {
       const layout = pageLayoutList[i]
       const { element } = layout
       if (element.hide || this.draw.getTraceParticle().isTraceHidden(element)) {
+        continue
+      }
+      if (
+        displays &&
+        !displays.includes(element.shapeDisplay ?? ImageDisplay.FLOAT_TOP)
+      ) {
         continue
       }
       const point = this._toLocalPoint(layout, x, y)
@@ -887,7 +918,11 @@ export class ShapeParticle {
     })
   }
 
-  public render(ctx: IRenderContext, pageNo: number) {
+  public render(
+    ctx: IRenderContext,
+    pageNo: number,
+    displays?: ImageDisplay[]
+  ) {
     const layoutList = this.getPageLayoutList(pageNo)
     if (this.draftLayout?.pageNo === pageNo) {
       layoutList.push(this.draftLayout)
@@ -897,9 +932,32 @@ export class ShapeParticle {
       if (element.hide || this.draw.getTraceParticle().isTraceHidden(element)) {
         continue
       }
+      // 按显示模式分层绘制，行内形状由 drawRow 绘制
+      if (
+        displays &&
+        !displays.includes(element.shapeDisplay ?? ImageDisplay.FLOAT_TOP)
+      ) {
+        continue
+      }
       this._renderShape(ctx, layout)
       this._renderText(ctx, layout)
     }
+  }
+
+  public renderInline(
+    ctx: IRenderContext,
+    element: IElement,
+    x: number,
+    y: number
+  ) {
+    const layout = this.layoutMap.get(element)
+    if (!layout) return
+    if (element.hide || this.draw.getTraceParticle().isTraceHidden(element)) {
+      return
+    }
+    this._applyInlinePosition(layout, x, y)
+    this._renderShape(ctx, layout)
+    this._renderText(ctx, layout)
   }
 
   private _renderShape(ctx: IRenderContext, layout: IShapeLayout) {

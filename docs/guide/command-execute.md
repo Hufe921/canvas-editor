@@ -1430,6 +1430,16 @@ instance.command.executeLocationShape(shapeId, {
 instance.command.executeDeleteShape()
 ```
 
+## executeChangeShapeDisplay
+
+功能：改变形状显示模式，切换为浮动模式时以锚点当前位置作为浮动起点
+
+用法：
+
+```javascript
+instance.command.executeChangeShapeDisplay(element: IElement, display: ImageDisplay)
+```
+
 ## executeClearGraffiti
 
 功能：清空涂鸦信息

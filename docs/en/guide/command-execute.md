@@ -1462,6 +1462,16 @@ Feature: Delete the currently selected shape.
 instance.command.executeDeleteShape()
 ```
 
+## executeChangeShapeDisplay
+
+Feature: Change the shape display mode. When switching to a float mode, the current anchor position is used as the floating start position.
+
+Usage:
+
+```javascript
+instance.command.executeChangeShapeDisplay(element: IElement, display: ImageDisplay)
+```
+
 ## executeClearGraffiti
 
 Feature: clear graffiti data
