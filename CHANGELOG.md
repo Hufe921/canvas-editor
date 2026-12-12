@@ -1,3 +1,15 @@
+# [1.4.0](https://github.com/Hufe921/canvas-editor/compare/v1.3.0...v1.4.0) (2026-12-12)
+
+
+### Features
+
+* add shape display modes #1535 ([d317639](https://github.com/Hufe921/canvas-editor/commit/d317639574644306cc1f64bdf73372e51afaddd4)), closes [#1535](https://github.com/Hufe921/canvas-editor/issues/1535)
+* add shape insertion and editing support #1535 ([9e7823e](https://github.com/Hufe921/canvas-editor/commit/9e7823e797e0471ca8033ab8065fa1ca4be3100f)), closes [#1535](https://github.com/Hufe921/canvas-editor/issues/1535)
+* add tableDisplay option for tables #1163 ([5ca1dd4](https://github.com/Hufe921/canvas-editor/commit/5ca1dd43ffd6e2a2a3fb39b178acbdf7954825f1)), closes [#1163](https://github.com/Hufe921/canvas-editor/issues/1163)
+* support text box #888 ([6b9fe43](https://github.com/Hufe921/canvas-editor/commit/6b9fe43b412613f46a8110a6c92a6008f2d3e7fb)), closes [#888](https://github.com/Hufe921/canvas-editor/issues/888)
+
+
+
 # [1.3.0](https://github.com/Hufe921/canvas-editor/compare/v1.2.0...v1.3.0) (2026-11-29)
 
 
