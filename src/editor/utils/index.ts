@@ -1,5 +1,5 @@
 import { UNICODE_SYMBOL_REG } from '../dataset/constant/Regular'
-import { IElementFillRect } from '../interface/Element'
+import { IElement, IElementFillRect } from '../interface/Element'
 
 export function debounce<T extends unknown[]>(
   func: (...arg: T) => unknown,
@@ -387,6 +387,13 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
     img.onerror = reject
     img.src = src
   })
+}
+
+// 加载图片元素的原始尺寸并回填
+export async function loadImageSize(element: IElement) {
+  const image = await loadImage(element.value)
+  element.width = image.naturalWidth
+  element.height = image.naturalHeight
 }
 
 export function normalizeLineBreak(text: string): string {

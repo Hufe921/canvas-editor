@@ -29,8 +29,9 @@ export interface IForceUpdateOption {
 export interface IDrawImagePayload {
   id?: string
   conceptId?: string
-  width: number
-  height: number
+  // 不传时按图片原始尺寸插入
+  width?: number
+  height?: number
   value: string
   imgDisplay?: ImageDisplay
   extension?: unknown

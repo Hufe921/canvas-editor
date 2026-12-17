@@ -1,4 +1,6 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { ElementType } from '@/editor/dataset/enum/Element'
+import type { IElement } from '@/editor/interface/Element'
 import {
   debounce,
   throttle,
@@ -25,7 +27,8 @@ import {
   findParent,
   isObjectEqual,
   isNonValue,
-  deleteProperty
+  deleteProperty,
+  loadImageSize
 } from '@/editor/utils'
 
 describe('debounce', () => {
@@ -464,6 +467,51 @@ describe('loadImage', () => {
   it('TODO: 需要真实图片加载，跳过详细测试', () => {
     // loadImage 创建 Image 并加载真实资源，jsdom 中无法完成
     expect(true).toBe(true)
+  })
+})
+
+class MockImage {
+  public onload: ((event: Event) => void) | null = null
+  public onerror: ((event: Event) => void) | null = null
+  public naturalWidth = 0
+  public naturalHeight = 0
+  public src = ''
+
+  constructor() {
+    mockImages.push(this)
+  }
+}
+
+const mockImages: MockImage[] = []
+
+describe('loadImageSize', () => {
+  afterEach(() => {
+    mockImages.length = 0
+    vi.unstubAllGlobals()
+  })
+
+  it('加载成功时回填原始尺寸', async () => {
+    vi.stubGlobal('Image', MockImage)
+    const element: IElement = { type: ElementType.IMAGE, value: 'a.png' }
+    const promise = loadImageSize(element)
+    const image = mockImages[0]
+    image.naturalWidth = 120
+    image.naturalHeight = 60
+    image.onload!(new Event('load'))
+    await promise
+    expect(element.width).toBe(120)
+    expect(element.height).toBe(60)
+  })
+
+  it('加载失败时抛错且不回填', async () => {
+    vi.stubGlobal('Image', MockImage)
+    const element: IElement = { type: ElementType.IMAGE, value: 'b.png' }
+    const promise = loadImageSize(element)
+    const error = new Event('error')
+    mockImages[0].onerror!(error)
+    await expect(promise).rejects.toBe(error)
+    expect(element.width).toBeUndefined()
+    expect(element.height).toBeUndefined()
   })
 })
 

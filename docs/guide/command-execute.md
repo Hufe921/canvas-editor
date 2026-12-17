@@ -710,15 +710,15 @@ instance.command.executeTableAutoFitToPage()
 
 ## executeImage
 
-功能：插入图片
+功能：插入图片。不传 `width`、`height` 时按图片原始尺寸插入
 
 用法：
 
 ```javascript
 instance.command.executeImage({
   id?: string;
-  width: number;
-  height: number;
+  width?: number;
+  height?: number;
   value: string;
   imgDisplay?: ImageDisplay;
 })

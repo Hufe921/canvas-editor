@@ -710,15 +710,15 @@ instance.command.executeTableAutoFitToPage()
 
 ## executeImage
 
-Feature: Insert a picture
+Feature: Insert a picture. Omit `width` and `height` to insert at the picture's natural size
 
 Usage:
 
 ```javascript
 instance.command.executeImage({
   id?: string;
-  width: number;
-  height: number;
+  width?: number;
+  height?: number;
   value: string;
   imgDisplay?: ImageDisplay;
 })

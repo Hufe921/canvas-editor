@@ -37,6 +37,7 @@ import {
   deepClone,
   isArray,
   isString,
+  loadImageSize,
   omitObject,
   pickObject
 } from '../../../utils'
@@ -1296,6 +1297,31 @@ export class Control {
 
   public setValueListById(payload: ISetControlValueOption[]) {
     if (!payload.length) return
+    // 收集缺宽高的图片
+    const unsizedImageList: IElement[] = []
+    for (const payloadItem of payload) {
+      const { value } = payloadItem
+      if (!isArray(value)) continue
+      for (const element of value) {
+        if (
+          element.type === ElementType.IMAGE &&
+          (!element.width || !element.height)
+        ) {
+          unsizedImageList.push(element)
+        }
+      }
+    }
+    // 缺宽高的图片先并行加载原始尺寸，全部就绪后写入并统一渲染一次
+    if (unsizedImageList.length) {
+      Promise.all(unsizedImageList.map(loadImageSize)).then(() =>
+        this.applyValueList(payload)
+      )
+      return
+    }
+    this.applyValueList(payload)
+  }
+
+  private applyValueList(payload: ISetControlValueOption[]) {
     let isExistSet = false
     let isExistSubmitHistory = false
     // 设置值

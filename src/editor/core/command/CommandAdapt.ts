@@ -124,7 +124,8 @@ import {
   downloadFile,
   getUUID,
   isNumber,
-  isObjectEqual
+  isObjectEqual,
+  loadImageSize
 } from '../../utils'
 import { getParagraphNo } from '../../utils/paragraph'
 import {
@@ -1528,13 +1529,19 @@ export class CommandAdapt {
     const { startIndex, endIndex } = this.range.getRange()
     if (!~startIndex && !~endIndex) return null
     const imageId = payload.id || getUUID()
-    this.insertElementList([
-      {
-        ...payload,
-        id: imageId,
-        type: ElementType.IMAGE
-      }
-    ])
+    const imageElement: IElement = {
+      ...payload,
+      id: imageId,
+      type: ElementType.IMAGE
+    }
+    if (payload.width && payload.height) {
+      this.insertElementList([imageElement])
+      return imageId
+    }
+    // 缺宽高时先加载原始尺寸再插入
+    loadImageSize(imageElement).then(() =>
+      this.insertElementList([imageElement])
+    )
     return imageId
   }
 
