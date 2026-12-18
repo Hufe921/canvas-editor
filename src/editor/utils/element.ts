@@ -60,6 +60,7 @@ import { IElement, ITraceRecord } from '../interface/Element'
 import { ITd } from '../interface/table/Td'
 import { ITr } from '../interface/table/Tr'
 import { mergeOption } from './option'
+import { formatNumberValueElementList, getNumberFormat } from './numberFormat'
 
 export function isElementTraceDeleted(element: IElement): boolean {
   const records = element.trace
@@ -629,6 +630,8 @@ export function formatElementList(
             isHandleFirstElement: false,
             isForceCompensation: false
           })
+          // 数值控件配置了格式：初始值按格式显示
+          formatNumberValueElementList(valueList, getNumberFormat(el.control))
           for (let v = 0; v < valueList.length; v++) {
             const element = valueList[v]
             const value = element.value

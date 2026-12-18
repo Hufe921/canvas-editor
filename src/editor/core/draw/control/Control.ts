@@ -74,6 +74,14 @@ import {
 } from '../../../dataset/constant/Element'
 import { IRowElement } from '../../../interface/Row'
 import { RowFlex } from '../../../dataset/enum/Row'
+import {
+  formatNumberText,
+  formatNumberValueElementList,
+  getNumberFormat,
+  getNumberValueText,
+  parseNumberText,
+  PLAIN_NUMBER_FORMAT
+} from '../../../utils/numberFormat'
 
 interface IMoveCursorResult {
   newIndex: number
@@ -1245,10 +1253,14 @@ export class Control {
           type === ControlType.DATE ||
           type === ControlType.NUMBER
         ) {
+          // 数值控件配置了格式时 value 为标准数值（小数点为 .、无千分位），innerText 为显示文本
+          const numberFormat = getNumberFormat(element.control)
+          const numberText =
+            numberFormat && getNumberValueText(textControlValue, numberFormat)
           result.push({
             ...element.control,
             zone,
-            value: textControlValue || null,
+            value: numberText || textControlValue || null,
             innerText: textControlValue || null,
             elementList: zipElementList(textControlElementList)
           })
@@ -1488,10 +1500,20 @@ export class Control {
             date.clearSelect(controlContext, controlRule)
           }
         } else if (type === ControlType.NUMBER) {
-          const formatValue = Array.isArray(value)
-            ? value
-            : value
-              ? [{ value }]
+          const numberFormat = getNumberFormat(element.control)
+          let textValue = value
+          if (!Array.isArray(value) && numberFormat && value) {
+            // 赋值文本优先按标准数值识别，再转为控件格式文本
+            const valueText = parseNumberText(value, numberFormat)
+            textValue =
+              valueText === null
+                ? value
+                : formatNumberText(valueText, numberFormat)
+          }
+          const formatValue = Array.isArray(textValue)
+            ? textValue
+            : textValue
+              ? [{ value: textValue }]
               : []
           if (formatValue.length) {
             formatElementList(formatValue, {
@@ -1545,6 +1567,43 @@ export class Control {
         isSubmitHistory: isExistSubmitHistory,
         isSetCursor: false
       })
+    }
+  }
+
+  // 数值控件格式变更时，已有值文本按新格式重排（各字符沿用原样式）。
+  // 变更前的文本是显示文本，按旧格式解析；解除格式时还原为标准数值
+  private formatNumberValueList(
+    elementList: IElement[],
+    startIndex: number,
+    control: IControl
+  ) {
+    const preFormat = getNumberFormat(elementList[startIndex].control)
+    const nextFormat = getNumberFormat(control)
+    // 均未配置格式时不处理，避免改写原样保存的数值文本
+    if (!preFormat && !nextFormat) return
+    const controlId = elementList[startIndex].controlId
+    const valueList: IElement[] = []
+    for (let index = startIndex + 1; index < elementList.length; index++) {
+      const element = elementList[index]
+      if (
+        element.controlId !== controlId ||
+        element.controlComponent !== ControlComponent.VALUE
+      ) {
+        break
+      }
+      // 含留痕删除元素时不处理
+      if (isElementTraceDeleted(element)) return
+      valueList.push(element)
+    }
+    const length = valueList.length
+    if (
+      formatNumberValueElementList(
+        valueList,
+        nextFormat || PLAIN_NUMBER_FORMAT,
+        preFormat || PLAIN_NUMBER_FORMAT
+      )
+    ) {
+      elementList.splice(startIndex + 1, length, ...valueList)
     }
   }
 
@@ -1641,6 +1700,11 @@ export class Control {
         if (isSubmitHistory) {
           isExistSubmitHistory = true
         }
+        // 数值控件格式变更：已有值文本按新格式重排
+        this.formatNumberValueList(elementList, i - 1, {
+          ...element.control,
+          ...properties
+        })
         // 设置属性
         this.setControlProperties(
           {

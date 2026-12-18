@@ -31,6 +31,7 @@ import Editor, {
   getShapePathData,
   splitText
 } from './editor'
+import type { IControlNumberFormat } from './editor/interface/Control'
 import type { ISetShapePropertiesOption } from './editor/interface/Shape'
 import { Dialog } from './components/dialog/Dialog'
 import { formatPrismToken } from './utils/prism'
@@ -1456,6 +1457,36 @@ window.onload = function () {
               label: '默认值',
               name: 'value',
               placeholder: '请输入默认值'
+            },
+            {
+              type: 'select',
+              label: '千分位',
+              name: 'thousandsSeparator',
+              value: '',
+              options: [
+                { label: '不启用', value: '' },
+                { label: '逗号 ,', value: ',' },
+                { label: '点号 .', value: '.' },
+                { label: '空格', value: ' ' }
+              ]
+            },
+            {
+              type: 'number',
+              label: '小数位数',
+              name: 'decimalPlaces',
+              min: 0,
+              max: 10,
+              placeholder: '不填则不固定'
+            },
+            {
+              type: 'select',
+              label: '小数符号',
+              name: 'decimalSeparator',
+              value: '.',
+              options: [
+                { label: '点号 .', value: '.' },
+                { label: '逗号 ,', value: ',' }
+              ]
             }
           ],
           onConfirm: payload => {
@@ -1464,6 +1495,22 @@ window.onload = function () {
             )?.value
             if (!placeholder) return
             const value = payload.find(p => p.name === 'value')?.value || ''
+            const thousandsSeparator = payload.find(
+              p => p.name === 'thousandsSeparator'
+            )?.value
+            const decimalPlaces = payload.find(
+              p => p.name === 'decimalPlaces'
+            )?.value
+            const decimalSeparator = payload.find(
+              p => p.name === 'decimalSeparator'
+            )?.value
+            const format: IControlNumberFormat = {
+              ...(thousandsSeparator ? { thousandsSeparator } : {}),
+              ...(decimalPlaces
+                ? { decimalPlaces: Number(decimalPlaces) }
+                : {}),
+              ...(decimalSeparator !== '.' ? { decimalSeparator } : {})
+            }
             instance.command.executeInsertControl({
               type: ElementType.CONTROL,
               value: '',
@@ -1476,7 +1523,10 @@ window.onload = function () {
                       }
                     ]
                   : null,
-                placeholder
+                placeholder,
+                ...(Object.keys(format).length
+                  ? { numberExclusiveOptions: { format } }
+                  : {})
               }
             })
           }

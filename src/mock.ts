@@ -483,6 +483,33 @@ elementList.push(
   ]
 )
 
+// 模拟千分位数值控件（显示 12,345.60，取值为标准数值 12345.6）
+elementList.push(
+  ...[
+    {
+      value: '\n费用：'
+    },
+    {
+      type: ElementType.CONTROL,
+      value: '',
+      control: {
+        conceptId: 'cost',
+        type: ControlType.NUMBER,
+        value: [{ value: '12345.6' }],
+        placeholder: '费用',
+        prefix: '{',
+        postfix: '}',
+        numberExclusiveOptions: {
+          format: {
+            thousandsSeparator: ',',
+            decimalPlaces: 2
+          }
+        }
+      }
+    }
+  ]
+)
+
 // 模拟级联控件（选"有"时显示并必填"高血压分级"，否则隐藏且豁免校验）
 elementList.push(
   ...(<IElement[]>[

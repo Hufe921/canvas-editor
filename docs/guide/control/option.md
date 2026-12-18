@@ -94,6 +94,16 @@
 
 通用属性，及以下专属属性：
 
-| 属性                     | 类型                               | 说明       |
-| ------------------------ | ---------------------------------- | ---------- |
-| `numberExclusiveOptions` | `{ calculatorDisabled?: boolean }` | 禁用计算器 |
+| 属性                     | 类型                                                              | 说明       |
+| ------------------------ | ----------------------------------------------------------------- | ---------- |
+| `numberExclusiveOptions` | `{ calculatorDisabled?: boolean; format?: IControlNumberFormat }` | 禁用计算器 |
+
+`format` 数值格式，适配国际化：
+
+| 属性                 | 类型     | 说明                                                    |
+| -------------------- | -------- | ------------------------------------------------------- |
+| `thousandsSeparator` | `string` | 千分位分隔符（单字符），如 `','`、`'.'`，缺省不加千分位 |
+| `decimalPlaces`      | `number` | 小数位数，不足补 0、超出四舍五入，缺省不固定            |
+| `decimalSeparator`   | `string` | 小数符号（单字符），缺省 `'.'`                          |
+
+配置后控件按格式显示（如 `1,234.50`），`getControlValue` 的 `value` 为标准数值（`1234.5`），`innerText` 为显示文本；赋值优先按标准数值解析，也接受格式文本。德语等地区可用 `{ thousandsSeparator: '.', decimalSeparator: ',' }` 显示 `1.234,5`。

@@ -94,6 +94,16 @@ Common properties, plus:
 
 Common properties, plus:
 
-| Property                 | Type                               | Description        |
-| ------------------------ | ---------------------------------- | ------------------ |
-| `numberExclusiveOptions` | `{ calculatorDisabled?: boolean }` | Disable calculator |
+| Property                 | Type                                                              | Description        |
+| ------------------------ | ----------------------------------------------------------------- | ------------------ |
+| `numberExclusiveOptions` | `{ calculatorDisabled?: boolean; format?: IControlNumberFormat }` | Disable calculator |
+
+`format` number format (i18n):
+
+| Property             | Type     | Description                                                              |
+| -------------------- | -------- | ------------------------------------------------------------------------ |
+| `thousandsSeparator` | `string` | Thousands separator (single char), e.g. `','`, `'.'`. Off by default     |
+| `decimalPlaces`      | `number` | Decimal places: padded with zeros, rounded when exceeded. Off by default |
+| `decimalSeparator`   | `string` | Decimal symbol (single char), `'.'` by default                           |
+
+With `format` the control displays as formatted (e.g. `1,234.50`); `getControlValue` returns the standard number in `value` (`1234.5`) and the displayed text in `innerText`. Values are parsed as standard numbers first, formatted text is also accepted. For German-style numbers use `{ thousandsSeparator: '.', decimalSeparator: ',' }` to display `1.234,5`.
