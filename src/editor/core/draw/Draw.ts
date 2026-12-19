@@ -1527,6 +1527,9 @@ export class Draw {
     // 叠加iframe图片
     if (snapDomFunction) {
       await this.blockParticle.drawIframeToPage(pageList, snapDomFunction)
+    } else {
+      // 支持 HTML-in-Canvas 的浏览器(Chrome 157+)原生叠加
+      await this.blockParticle.drawIframeToPageNative(pageList)
     }
     const dataUrlList = pageList.map(c => c.toDataURL())
     // 还原

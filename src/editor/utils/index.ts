@@ -464,3 +464,13 @@ export function scrollIntoView(container: HTMLElement, selected: HTMLElement) {
     container.scrollTop = bottom - container.clientHeight
   }
 }
+
+// 是否支持 HTML-in-Canvas(Chrome 157+),检测方式为官方推荐写法:
+// https://developer.chrome.com/docs/web-platform/html-in-canvas/concepts
+export function supportsHtmlInCanvas(): boolean {
+  if (typeof document === 'undefined') return false
+  const canvas = document.createElement('canvas')
+  canvas.setAttribute('content', 'drawable')
+  const { content } = canvas as HTMLCanvasElement & { content?: string }
+  return content === 'drawable'
+}

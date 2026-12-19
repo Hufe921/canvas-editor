@@ -86,6 +86,7 @@ export interface IAppendElementListOption {
 export interface IGetImageOption {
   pixelRatio?: number
   mode?: EditorMode
+  // 不传时,支持 HTML-in-Canvas 的浏览器(Chrome 157+)由 Canvas 后端原生叠加
   snapDomFunction?: (iframe: HTMLIFrameElement) => Promise<string>
 }
 
