@@ -29,6 +29,11 @@ interface IRenderPayload {
   parentMenuContainer?: HTMLDivElement
 }
 
+// 是否支持原生 Popover API：支持时走 top-layer 渲染（原生点击外部/Esc 关闭），
+// 不支持时保持 display 切换 + 文档级 mousedown 关闭的旧行为
+const isSupportPopover =
+  typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype
+
 export class ContextMenu {
   private options: DeepRequired<IEditorOption>
   private draw: Draw
@@ -74,6 +79,11 @@ export class ContextMenu {
     this.container.addEventListener('contextmenu', this._proxyContextMenuEvent)
     // 副作用处理
     document.addEventListener('mousedown', this._handleSideEffect)
+    if (isSupportPopover) {
+      // 原生 popover 的 Esc 关闭要求焦点在菜单内，而菜单不抢编辑器焦点，
+      // 所以 popover 模式下用文档级监听实现 Esc 关闭整组菜单
+      document.addEventListener('keydown', this._handleEscapeKey)
+    }
   }
 
   public removeEvent() {
@@ -82,6 +92,15 @@ export class ContextMenu {
       this._proxyContextMenuEvent
     )
     document.removeEventListener('mousedown', this._handleSideEffect)
+    if (isSupportPopover) {
+      document.removeEventListener('keydown', this._handleEscapeKey)
+    }
+  }
+
+  private _handleEscapeKey = (evt: KeyboardEvent) => {
+    if (evt.key === 'Escape' && this.contextMenuContainerList.length) {
+      this.dispose()
+    }
   }
 
   private _filterMenuList(
@@ -191,20 +210,28 @@ export class ContextMenu {
     }
   }
 
-  private _createContextMenuContainer(): HTMLDivElement {
+  private _createContextMenuContainer(parent?: HTMLDivElement): HTMLDivElement {
     const contextMenuContainer = document.createElement('div')
     contextMenuContainer.classList.add(`${EDITOR_PREFIX}-contextmenu-container`)
     contextMenuContainer.setAttribute(
       EDITOR_COMPONENT,
       EditorComponent.CONTEXTMENU
     )
-    this.container.append(contextMenuContainer)
+    // popover 用 manual 而非 auto：auto 型 light dismiss 会把右键菜单
+    // 打开前的 pointerdown/up 序列当作"点击了菜单外"，Firefox 下菜单
+    // 刚显示就被立刻关闭；菜单的关闭时机（外部 mousedown / Esc / 项点击）
+    // 本就由我们自行处理，这里只取 popover 的 top-layer 收益
+    contextMenuContainer.popover = 'manual'
+    // 子菜单挂在父菜单容器内，dispose 移除根容器即连带清理整组
+    const parentContainer = parent || this.container
+    parentContainer.append(contextMenuContainer)
     return contextMenuContainer
   }
 
   private _render(payload: IRenderPayload): HTMLDivElement {
     const { contextMenuList, left, top, parentMenuContainer } = payload
-    const contextMenuContainer = this._createContextMenuContainer()
+    const contextMenuContainer =
+      this._createContextMenuContainer(parentMenuContainer)
     const contextMenuContent = document.createElement('div')
     contextMenuContent.classList.add(`${EDITOR_PREFIX}-contextmenu-content`)
     // 直接子菜单
@@ -301,9 +328,22 @@ export class ContextMenu {
       }
     }
     contextMenuContainer.append(contextMenuContent)
-    contextMenuContainer.style.display = 'block'
+    if (isSupportPopover) {
+      // 先显示再定位：进入 top-layer 后才能量取实际尺寸（同一同步帧内完成，无闪烁）
+      contextMenuContainer.showPopover()
+    } else {
+      contextMenuContainer.style.display = 'block'
+    }
     this._placeContextMenu(contextMenuContainer, left, top)
     this.contextMenuContainerList.push(contextMenuContainer)
+    if (isSupportPopover) {
+      // light dismiss（点击外部）与 Esc 关闭都走 toggle 事件，同步内部状态
+      contextMenuContainer.addEventListener('toggle', (evt: ToggleEvent) => {
+        if (evt.newState === 'closed') {
+          this._handleToggleClosed(contextMenuContainer)
+        }
+      })
+    }
     return contextMenuContainer
   }
 
@@ -357,10 +397,42 @@ export class ContextMenu {
     style.top = `${adjustTop / scale}px`
   }
 
+  /**
+   * popover 关闭后的状态清理（由自身 hidePopover / DOM 移除触发）：
+   * 根菜单关闭则整体销毁；子级关闭则仅移除该层，父级保持打开。
+   * 容器可能已被 dispose/_removeSubMenu 提前移除，需幂等
+   */
+  private _handleToggleClosed(contextMenuContainer: HTMLDivElement) {
+    if (!this.contextMenuContainerList.includes(contextMenuContainer)) {
+      return
+    }
+    if (this.contextMenuContainerList[0] === contextMenuContainer) {
+      this.dispose()
+      return
+    }
+    let parentMenuContainer: HTMLDivElement | null = null
+    this.contextMenuRelationShip.forEach((child, parent) => {
+      if (child === contextMenuContainer) {
+        parentMenuContainer = parent
+      }
+    })
+    this.contextMenuContainerList = this.contextMenuContainerList.filter(
+      container => container !== contextMenuContainer
+    )
+    if (parentMenuContainer) {
+      this._removeSubMenu(parentMenuContainer)
+    } else {
+      contextMenuContainer.remove()
+    }
+  }
+
   private _removeSubMenu(payload: HTMLDivElement) {
     const childMenu = this.contextMenuRelationShip.get(payload)
     if (childMenu) {
       this._removeSubMenu(childMenu)
+      if (isSupportPopover) {
+        childMenu.hidePopover()
+      }
       childMenu.remove()
       this.contextMenuRelationShip.delete(payload)
     }

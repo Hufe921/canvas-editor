@@ -2,6 +2,8 @@
   z-index: 9;
   position: fixed;
   display: none;
+  /* popover 模式下抵消 UA 默认 margin: auto（否则 inline left/top 定位会被居中偏移） */
+  margin: 0;
   padding: 4px;
   overflow-x: hidden;
   overflow-y: auto;
@@ -9,6 +11,11 @@
   box-shadow: 0 2px 12px 0 rgb(56 56 56 / 20%);
   border: 1px solid #e2e6ed;
   border-radius: 2px;
+}
+
+/* popover 已打开时覆盖类上的 display: none（不支持 Popover 的浏览器匹配不到，行为不变） */
+.ce-contextmenu-container:popover-open {
+  display: block;
 }
 
 .ce-contextmenu-content {
