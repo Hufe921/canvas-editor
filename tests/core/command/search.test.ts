@@ -101,6 +101,18 @@ describe('搜索替换命令', () => {
     expect(ctx.editor.command.getText().main).toBe('İ_')
   })
 
+  it.each([
+    ['ABC', 'İ_'],
+    ['İ', '_abc']
+  ])('普通搜索忽略大小写时保留元素位置：%s', (keyword, expected) => {
+    ctx = createTestEditor({ data: [{ value: 'İabc' }] })
+
+    ctx.editor.command.executeSearch(keyword)
+    ctx.editor.command.executeReplace('_')
+
+    expect(ctx.editor.command.getText().main).toBe(expected)
+  })
+
   it('替换表情符号之后的文本', () => {
     ctx = createTestEditor({ data: [{ value: '👍🏻 cat 😀 cat dog' }] })
 

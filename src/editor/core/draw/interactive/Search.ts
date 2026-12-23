@@ -260,17 +260,18 @@ export class Search {
           ? e.value
           : ZERO
       )
-      let text = valueList.join('')
-      // 表情等字符占用多个编码单元，需将文本偏移量映射为元素索引
+      const shouldLowerCase = !isRegEnable && isIgnoreCase
+      const normalizedValueList = valueList.map(value =>
+        shouldLowerCase ? value.toLocaleLowerCase() : value
+      )
+      const text = normalizedValueList.join('')
+      // 按实际参与搜索的文本长度建立元素索引映射
       const elementIndexList: number[] = []
-      valueList.forEach((value, index) => {
+      normalizedValueList.forEach((value, index) => {
         for (let i = 0; i < value.length; i++) {
           elementIndexList.push(index)
         }
       })
-      if (!isRegEnable && isIgnoreCase) {
-        text = text.toLocaleLowerCase()
-      }
       // 匹配的结果列表
       const matchList: { index: number; length: number }[] = []
       // 从索引0开始依次匹配
