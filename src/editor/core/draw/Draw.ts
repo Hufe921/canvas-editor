@@ -565,7 +565,12 @@ export class Draw {
   ) {
     if (!this.options.trace.disabled) {
       // 留痕删除不移除元素但改变可见性，同样影响布局
-      this.incrementalRowComputer.markRangeDirty(elementList, index, count, 0)
+      this.incrementalRowComputer.markRangeDirty(
+        elementList,
+        index,
+        count,
+        count
+      )
       return this.traceParticle.markElementListDeleted(
         elementList.slice(index, index + count),
         options

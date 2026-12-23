@@ -78,12 +78,12 @@ export class IncrementalRowComputer {
       return
     }
     // 合并既有脏区间（宁大勿小，大只多重算几行）：
-    // 旧区间之前的修改使其整体平移；区间内部的插入使末端扩张
+    // 旧区间之前的修改使其整体平移；区间内部（含起点）的插入使末端扩张
     if (start < this.dirtyStartIndex) {
       this.dirtyStartIndex += netDelta
       this.dirtyEndIndex += netDelta
     } else if (
-      start > this.dirtyStartIndex &&
+      start >= this.dirtyStartIndex &&
       start < this.dirtyEndIndex &&
       netDelta > 0
     ) {
