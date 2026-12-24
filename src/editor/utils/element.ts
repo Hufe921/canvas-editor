@@ -1925,10 +1925,12 @@ export function getElementListByHTML(
             colgroup: [],
             trList: []
           }
-          // colgroup
-          const colElements = tableElement.querySelectorAll('colgroup col')
-          // 基础数据
-          tableElement.querySelectorAll('tr').forEach(trElement => {
+          // colgroup（仅取当前表格，不含嵌套表格）
+          const colElements = Array.from(
+            tableElement.querySelectorAll('colgroup col')
+          ).filter(colElement => colElement.closest('table') === tableElement)
+          // 基础数据：rows 与 cells 不含嵌套表格的行与单元格
+          Array.from(tableElement.rows).forEach(trElement => {
             const trHeightStr = Number(
               window.getComputedStyle(trElement).height.replace('px', '')
             )
@@ -1937,8 +1939,7 @@ export function getElementListByHTML(
               minHeight: trHeightStr,
               tdList: []
             }
-            trElement.querySelectorAll('th,td').forEach(tdElement => {
-              const tableCell = <HTMLTableCellElement>tdElement
+            Array.from(trElement.cells).forEach(tableCell => {
               const valueList = getElementListByHTML(
                 tableCell.innerHTML,
                 options
@@ -1947,9 +1948,9 @@ export function getElementListByHTML(
                 colspan: tableCell.colSpan,
                 rowspan: tableCell.rowSpan,
                 value: valueList,
-                verticalAlign: window.getComputedStyle(tdElement)
+                verticalAlign: window.getComputedStyle(tableCell)
                   .verticalAlign as VerticalAlign,
-                width: parseFloat(window.getComputedStyle(tdElement).width)
+                width: parseFloat(window.getComputedStyle(tableCell).width)
               }
               if (tableCell.style.backgroundColor) {
                 td.backgroundColor = tableCell.style.backgroundColor

@@ -662,6 +662,52 @@ describe('getElementListByHTML', () => {
     expect(link?.valueList?.[0].direction).toBe(TextDirection.RTL)
     expect(table?.direction).toBe(TextDirection.RTL)
   })
+
+  // 递归取出表格各行各单元格：嵌套表格以数组形式表示
+  function getTableTextList(table?: IElement): unknown[] {
+    return table!.trList!.map(tr =>
+      tr.tdList.map(td =>
+        td.value.map(item =>
+          item.type === ElementType.TABLE ? getTableTextList(item) : item.value
+        )
+      )
+    )
+  }
+
+  it('嵌套表格的行与单元格不重复计入外层表格', () => {
+    const [table] = getElementListByHTML(
+      '<table><tr><td>a<table><tr><td>b<table><tr><td>c</td></tr></table></td><td>d</td></tr></table></td><td>e</td></tr><tr><th>f</th><td>g</td></tr></table>',
+      { innerWidth: 500 }
+    )
+    expect(getTableTextList(table)).toEqual([
+      [['a', [[['b', [[['c']]]], ['d']]]], ['e']],
+      [['f'], ['g']]
+    ])
+    expect(table.colgroup).toEqual([{ width: 250 }, { width: 250 }])
+  })
+
+  it('外层表格列宽不取嵌套表格的 col', () => {
+    const [table] = getElementListByHTML(
+      '<table><tr><td><table><colgroup><col width="30"></colgroup><tr><td>a</td></tr></table></td><td>b</td></tr></table>',
+      { innerWidth: 500 }
+    )
+    expect(table.colgroup).toEqual([{ width: 250 }, { width: 250 }])
+    const nestedTable = table.trList![0].tdList[0].value[0]
+    expect(nestedTable.colgroup).toEqual([{ width: 30 }])
+  })
+
+  it('嵌套表格反复导出导入后内容不变', () => {
+    const html =
+      '<table><thead><tr><th>a</th></tr></thead><tbody><tr><td><table><tr><td>b</td></tr></table></td></tr></tbody></table>'
+    let elementList = getElementListByHTML(html, { innerWidth: 500 })
+    for (let i = 0; i < 3; i++) {
+      elementList = getElementListByHTML(
+        createDomFromElementList(elementList).innerHTML,
+        { innerWidth: 500 }
+      )
+    }
+    expect(getTableTextList(elementList[0])).toEqual([[['a']], [[[[['b']]]]]])
+  })
 })
 
 describe('isSameElementExceptValue', () => {
