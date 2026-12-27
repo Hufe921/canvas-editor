@@ -1,5 +1,7 @@
 import { ElementType, IElement, TableBorder } from '../../../..'
+import { ZERO } from '../../../../dataset/constant/Common'
 import { TdBorder, TdSlash } from '../../../../dataset/enum/table/Table'
+import { TextDirection } from '../../../../dataset/enum/TextDirection'
 import { DeepRequired } from '../../../../interface/Common'
 import { IEditorOption } from '../../../../interface/Editor'
 import { ITableRowFragment } from '../../../../interface/Element'
@@ -7,11 +9,13 @@ import { IRow } from '../../../../interface/Row'
 import { ITd } from '../../../../interface/table/Td'
 import { ITr } from '../../../../interface/table/Tr'
 import { deepClone } from '../../../../utils'
+import { BidiResolver } from '../../../bidi/resolver/BidiResolver'
 import { RangeManager } from '../../../range/RangeManager'
+import { IRenderContext } from '../../../render/model/RenderContext'
 import { Draw } from '../../Draw'
 
 interface IDrawTableBorderOption {
-  ctx: CanvasRenderingContext2D
+  ctx: IRenderContext
   startX: number
   startY: number
   width: number
@@ -93,8 +97,13 @@ export class TableParticle {
     }
     let startTd = curTrList[startTrIndex!].tdList[startTdIndex!]
     let endTd = curTrList[endTrIndex!].tdList[endTdIndex!]
-    // 交换起始位置
-    if (startTd.x! > endTd.x! || startTd.y! > endTd.y!) {
+    // RTL 下物理 x 与逻辑列序相反，选区范围必须按逻辑列计算
+    const isAfter =
+      startTd.y! > endTd.y! ||
+      (this.isRtl(element)
+        ? startTd.colIndex! > endTd.colIndex!
+        : startTd.x! > endTd.x!)
+    if (isAfter) {
       ;[startTd, endTd] = [endTd, startTd]
     }
     const startColIndex = startTd.colIndex!
@@ -241,7 +250,7 @@ export class TableParticle {
   }
 
   private _drawSlash(
-    ctx: CanvasRenderingContext2D,
+    ctx: IRenderContext,
     drawTd: IFragmentDrawTd,
     startX: number,
     startY: number
@@ -268,7 +277,7 @@ export class TableParticle {
   }
 
   private _drawBorder(
-    ctx: CanvasRenderingContext2D,
+    ctx: IRenderContext,
     element: IElement,
     startX: number,
     startY: number,
@@ -321,11 +330,18 @@ export class TableParticle {
       })
     }
     // 渲染单元格
+    // 单独设置边框颜色/宽度的单元格延后绘制，避免共边被默认边框线覆盖
+    const customBorderTdList: IFragmentDrawTd[] = []
     for (const drawTd of drawTdList) {
       const { td, offsetY, height } = drawTd
       // 单元格内斜线
       if (td.slashTypes?.length) {
         this._drawSlash(ctx, drawTd, startX, startY)
+      }
+      // 单元格设置边框颜色/宽度时延后单独绘制
+      if (td.borderColor !== undefined || td.borderWidth !== undefined) {
+        customBorderTdList.push(drawTd)
+        continue
       }
       // 没有设置单元格边框 && 没有设置表格边框则忽略
       if (
@@ -419,11 +435,45 @@ export class TableParticle {
       }
       ctx.translate(-0.5, -0.5)
     }
+    // 绘制单独设置边框颜色/宽度的单元格
+    for (const drawTd of customBorderTdList) {
+      const { td, offsetY, height } = drawTd
+      const width = td.width! * scale
+      const x = Math.round(td.x! * scale + startX + width)
+      const y = Math.round(td.y! * scale + startY + offsetY)
+      ctx.save()
+      ctx.lineWidth = (td.borderWidth ?? borderWidth) * scale
+      ctx.strokeStyle = td.borderColor || borderColor || defaultBorderColor
+      ctx.translate(0.5, 0.5)
+      ctx.beginPath()
+      if (td.borderTypes?.length) {
+        if (td.borderTypes.includes(TdBorder.TOP)) {
+          ctx.moveTo(x - width, y)
+          ctx.lineTo(x, y)
+        }
+        if (td.borderTypes.includes(TdBorder.RIGHT)) {
+          ctx.moveTo(x, y)
+          ctx.lineTo(x, y + height)
+        }
+        if (td.borderTypes.includes(TdBorder.BOTTOM)) {
+          ctx.moveTo(x, y + height)
+          ctx.lineTo(x - width, y + height)
+        }
+        if (td.borderTypes.includes(TdBorder.LEFT)) {
+          ctx.moveTo(x - width, y)
+          ctx.lineTo(x - width, y + height)
+        }
+      } else {
+        ctx.rect(x - width, y, width, height)
+      }
+      ctx.stroke()
+      ctx.restore()
+    }
     ctx.restore()
   }
 
   private _drawBackgroundColor(
-    ctx: CanvasRenderingContext2D,
+    ctx: IRenderContext,
     startX: number,
     startY: number,
     drawTdList: IFragmentDrawTd[]
@@ -636,6 +686,29 @@ export class TableParticle {
     return data
   }
 
+  public isRtl(element: IElement): boolean {
+    // 表格显式方向优先；兼容首单元格显式 RTL 驱动整表镜像的既有行为
+    let direction = element.direction
+    if (!direction) {
+      const firstValue = element.trList?.[0]?.tdList[0]?.value.find(
+        item => item.value !== ZERO
+      )
+      direction = firstValue?.direction ?? this.options.defaultDirection
+    }
+    if (direction !== TextDirection.AUTO) {
+      return direction === TextDirection.RTL
+    }
+    const text = element.trList
+      ?.flatMap(tr => tr.tdList)
+      .flatMap(td => td.value || [])
+      .map(item => item.value)
+      .join('')
+    return (
+      new BidiResolver().resolveDirection(text || '', direction) ===
+      TextDirection.RTL
+    )
+  }
+
   public computeRowColInfo(element: IElement) {
     const { colgroup, trList } = element
     if (!colgroup || !trList) return
@@ -737,10 +810,19 @@ export class TableParticle {
         }
       }
     }
+    if (this.isRtl(element)) {
+      // 仅镜像物理坐标，逻辑列索引与数据顺序保持不变
+      const tableWidth = this.getTableWidth(element)
+      for (const tr of trList) {
+        for (const td of tr.tdList) {
+          td.x = tableWidth - td.x! - td.width!
+        }
+      }
+    }
   }
 
   public drawRange(
-    ctx: CanvasRenderingContext2D,
+    ctx: IRenderContext,
     element: IElement,
     startX: number,
     startY: number,
@@ -761,8 +843,13 @@ export class TableParticle {
     if (!isCrossRowCol || tableId !== element.id) return
     let startTd = trList[startTrIndex!].tdList[startTdIndex!]
     let endTd = trList[endTrIndex!].tdList[endTdIndex!]
-    // 交换起始位置
-    if (startTd.x! > endTd.x! || startTd.y! > endTd.y!) {
+    // RTL 下物理 x 与逻辑列序相反，选区范围必须按逻辑列计算
+    const isAfter =
+      startTd.y! > endTd.y! ||
+      (this.isRtl(element)
+        ? startTd.colIndex! > endTd.colIndex!
+        : startTd.x! > endTd.x!)
+    if (isAfter) {
       ;[startTd, endTd] = [endTd, startTd]
     }
     const startColIndex = startTd.colIndex!
@@ -794,7 +881,7 @@ export class TableParticle {
   }
 
   public render(
-    ctx: CanvasRenderingContext2D,
+    ctx: IRenderContext,
     element: IElement,
     startX: number,
     startY: number,

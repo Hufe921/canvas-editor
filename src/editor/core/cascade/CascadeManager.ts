@@ -2,7 +2,11 @@ import { IElement } from '../../interface/Element'
 import { ElementType } from '../../dataset/enum/Element'
 import { ControlType } from '../../dataset/enum/Control'
 import { titleOrderNumberMapping } from '../../dataset/constant/Title'
-import { ICascadeAction, IControlCascadeRule } from '../../interface/Control'
+import {
+  ICascadeAction,
+  IControlCascadeRule,
+  RuleContext
+} from '../../interface/Control'
 import { EventBus } from '../event/eventbus/EventBus'
 import { EventBusMap } from '../../interface/EventBus'
 import { Draw } from '../draw/Draw'
@@ -14,14 +18,17 @@ import { evaluate, evaluateValue, IResolvedValue } from './expression/evaluator'
 interface ICompiledRule {
   rule: IControlCascadeRule
   ast: IAstNode | null
+  dependencies: Set<string>
   hostControlId?: string // 规则所在控件（getValue(@self) 解析用）
 }
 
 // 计算字段：control.compute 表达式，结果回写该控件值
 interface ICompiledCompute {
   controlId: string
+  conceptId?: string
   expression: string
   ast: IAstNode | null
+  dependencies: Set<string>
 }
 
 // 控件索引：一次全文扫描建立，pass 内所有目标查找均为 O(1)
@@ -45,8 +52,20 @@ const MAX_COMPUTE_ITERATIONS = 10
 const EFFECT_PROPS = ['hide', 'required', 'disabled', 'deletable'] as const
 type EffectProp = (typeof EFFECT_PROPS)[number]
 
+function hasChangedDependency(
+  dependencies: Set<string>,
+  changedIdentifiers?: Set<string>
+): boolean {
+  if (!changedIdentifiers) return true
+  for (const dependency of dependencies) {
+    if (changedIdentifiers.has(dependency)) return true
+  }
+  return false
+}
+
 // 级联引擎：控件值变化时按 control.cascade 规则自动控制其他控件/标题的
-// 显隐、必填、可编辑、可删除，并按 control.compute 表达式回写计算字段
+// 显隐、必填、可编辑、可删除，并按 control.compute 表达式回写计算字段；
+// control.rules 则将规则效果直接应用于当前控件
 //
 // 触发模型：
 // - contentChange（输入/粘贴/undo/redo 后的渲染批次）→ 下一宏任务执行一次
@@ -66,6 +85,10 @@ export class CascadeManager {
   private controlBaselines: Map<string, Partial<Record<EffectProp, unknown>>>
   // 单次 executeAll 内的标识符取值缓存（效果不改值，pass 内值不变）
   private valueCache: Map<string, IResolvedValue | undefined>
+  // 表达式内容不变时复用 AST，避免每次内容变化都重新分词和解析
+  private expressionCache: Map<string, IAstNode | null>
+  // 控件变化事件先于 contentChange，收集 controlId 和 conceptId 供依赖筛选
+  private changedIdentifiers: Set<string>
   // 重入守卫：compute 回写值会再次触发 contentChange / 显式调用，
   // 执行中仅置 dirty 标记，结束后补跑，避免递归
   private isExecuting: boolean
@@ -78,14 +101,29 @@ export class CascadeManager {
     this.baselines = new WeakMap()
     this.controlBaselines = new Map()
     this.valueCache = new Map()
+    this.expressionCache = new Map()
+    this.changedIdentifiers = new Set()
     this.isExecuting = false
     this.needsRerun = false
     // 唯一触发源：真实内容变更（输入/粘贴/undo/redo）后的 render 批次
     // composition（IME 组合）期间不发射，组合结束后随提交渲染触发，
     // 正好避免对拼音中间态求值；级联自身的效果渲染不触发此事件
-    this.eventBus.on('contentChange', () => {
-      this.executeAll()
+    this.eventBus.on('controlContentChange', payload => {
+      this.changedIdentifiers.add(payload.controlId)
+      if (payload.control.conceptId) {
+        this.changedIdentifiers.add(payload.control.conceptId)
+      }
     })
+    this.eventBus.on('contentChange', () => {
+      const changedIdentifiers = new Set(this.changedIdentifiers)
+      this.changedIdentifiers.clear()
+      this.execute(changedIdentifiers.size ? changedIdentifiers : undefined)
+    })
+  }
+
+  public updateRuleContext(payload: RuleContext) {
+    Object.assign(this.draw.getOptions().ruleContext, payload)
+    this.executeAll()
   }
 
   private getZoneElementLists(): IElement[][] {
@@ -94,6 +132,65 @@ export class CascadeManager {
       this.draw.getOriginalMainElementList(),
       this.draw.getFooterElementList()
     ]
+  }
+
+  private parseExpression(expression: string): IAstNode | null {
+    if (this.expressionCache.has(expression)) {
+      return this.expressionCache.get(expression)!
+    }
+    let ast: IAstNode | null = null
+    try {
+      ast = parse(tokenize(expression))
+    } catch (e) {
+      console.warn(`[cascade] 表达式解析失败: ${expression}`, e)
+    }
+    this.expressionCache.set(expression, ast)
+    return ast
+  }
+
+  private getDependencies(
+    ast: IAstNode | null,
+    hostControlId?: string
+  ): Set<string> {
+    const dependencies = new Set<string>()
+    const visit = (node: IAstNode) => {
+      switch (node.type) {
+        case 'getValue':
+          if (node.target.kind === 'id') {
+            dependencies.add(node.target.value)
+          } else if (hostControlId) {
+            dependencies.add(hostControlId)
+          }
+          break
+        case 'logical':
+        case 'compare':
+        case 'arithmetic':
+          visit(node.left)
+          visit(node.right)
+          break
+        case 'not':
+          visit(node.argument)
+          break
+        case 'call':
+          node.args.forEach(visit)
+          break
+      }
+    }
+    if (ast) visit(ast)
+    return dependencies
+  }
+
+  private compileRule(
+    rule: IControlCascadeRule,
+    hostControlId?: string
+  ): ICompiledRule {
+    const ast = this.parseExpression(rule.expression)
+    return {
+      rule,
+      ast,
+      dependencies: this.getDependencies(ast, hostControlId),
+      hostControlId
+    }
   }
 
   // 一次全文扫描同时完成三件事：收集 cascade 规则、收集 compute 表达式、
@@ -140,28 +237,41 @@ export class CascadeManager {
         // 规则与计算表达式（每个逻辑控件只收集一次）
         if (seen.has(control)) continue
         seen.add(control)
-        if (control.cascade?.length) {
-          for (const rule of control.cascade) {
-            let ast: IAstNode | null = null
-            try {
-              ast = parse(tokenize(rule.expression))
-            } catch (e) {
-              console.warn(`[cascade] 表达式解析失败: ${rule.expression}`, e)
+        for (const rule of control.cascade || []) {
+          rules.push(this.compileRule(rule, element.controlId))
+        }
+        // 控件自身规则复用级联执行与基线还原，目标固定为当前控件
+        if (element.controlId) {
+          for (const conditionRule of control.rules || []) {
+            const controlId = element.controlId
+            const rule: IControlCascadeRule = {
+              expression: conditionRule.expression,
+              actions: [
+                {
+                  controlId,
+                  effects: conditionRule.effects
+                }
+              ],
+              elseActions: conditionRule.elseEffects
+                ? [
+                    {
+                      controlId,
+                      effects: conditionRule.elseEffects
+                    }
+                  ]
+                : undefined
             }
-            rules.push({ rule, ast, hostControlId: element.controlId })
+            rules.push(this.compileRule(rule, controlId))
           }
         }
         if (control.compute && element.controlId) {
-          let ast: IAstNode | null = null
-          try {
-            ast = parse(tokenize(control.compute))
-          } catch (e) {
-            console.warn(`[cascade] 计算表达式解析失败: ${control.compute}`, e)
-          }
+          const ast = this.parseExpression(control.compute)
           computes.push({
             controlId: element.controlId,
+            conceptId: control.conceptId,
             expression: control.compute,
-            ast
+            ast,
+            dependencies: this.getDependencies(ast, element.controlId)
           })
         }
       }
@@ -179,6 +289,10 @@ export class CascadeManager {
     return value
   }
 
+  private resolveRuleContext = (key: string): unknown => {
+    return this.draw.getOptions().ruleContext[key]
+  }
+
   private resolveIdentifierUncached(name: string): IResolvedValue | undefined {
     let result = this.control.getValueById({ id: name })
     if (!result.length) {
@@ -187,14 +301,12 @@ export class CascadeManager {
     return this.normalizeGetValueResult(result)
   }
 
-  // @self：按规则/计算所在控件的 controlId 精确取值
+  // @self 与显式 controlId 共用单轮取值缓存
   private resolveByControlId(
     controlId: string | undefined
   ): IResolvedValue | undefined {
     if (!controlId) return undefined
-    return this.normalizeGetValueResult(
-      this.control.getValueById({ id: controlId })
-    )
+    return this.resolveIdentifier(controlId)
   }
 
   // getValueById 结果 → 归一化值（复用编辑器的实时取值逻辑，
@@ -298,7 +410,7 @@ export class CascadeManager {
     const oldValue = baseline[key]
     if (key === 'elementHide') {
       if (element.hide === oldValue) return false
-      element.hide = oldValue as boolean
+      this.draw.setElementProperty(element, { hide: oldValue as boolean })
     } else {
       if (element.control?.[key] === oldValue) return false
       const control = element.control as Record<string, unknown> | undefined
@@ -398,7 +510,7 @@ export class CascadeManager {
               'elementHide',
               () => element.hide,
               v => {
-                element.hide = v as boolean
+                this.draw.setElementProperty(element, { hide: v as boolean })
               },
               effects.hide
             ) || changed
@@ -414,8 +526,9 @@ export class CascadeManager {
   // 历史处理：setValueListById 的 isSubmitHistory:false 路径会 recovery()
   // 清空全部 undo 栈（HistoryManager.recovery），故按默认提交历史写入后
   // popUndo 弹出——净效果：值写入但不产生用户可撤销的记录
-  private applyComputes(computes: ICompiledCompute[]): boolean {
+  private applyComputes(computes: ICompiledCompute[]): Set<string> {
     const payload: { id: string; value: string | null }[] = []
+    const changedIdentifiers = new Set<string>()
     for (const compute of computes) {
       if (!compute.ast) continue
       let result: string | number | null = null
@@ -433,15 +546,18 @@ export class CascadeManager {
         this.control.getValueById({ id: compute.controlId })[0]?.value ?? null
       if (current === text) continue
       payload.push({ id: compute.controlId, value: text })
+      changedIdentifiers.add(compute.controlId)
+      if (compute.conceptId) changedIdentifiers.add(compute.conceptId)
     }
-    if (!payload.length) return false
-    this.control.setValueListById(payload)
-    this.draw.getHistoryManager().popUndo()
-    return true
+    if (payload.length) {
+      this.control.setValueListById(payload)
+      this.draw.getHistoryManager().popUndo()
+    }
+    return changedIdentifiers
   }
 
   // 级联主入口（可重入安全）：事件触发与显式调用都走这里
-  public executeAll() {
+  private execute(changedIdentifiers?: Set<string>) {
     // 重入：compute 回写值引发的再次触发仅置标记，由下方循环补跑
     if (this.isExecuting) {
       this.needsRerun = true
@@ -452,7 +568,7 @@ export class CascadeManager {
       let iterations = 0
       do {
         this.needsRerun = false
-        this.executePass()
+        this.executePass(changedIdentifiers)
         iterations++
       } while (this.needsRerun && iterations < MAX_COMPUTE_ITERATIONS)
       if (this.needsRerun) {
@@ -464,22 +580,39 @@ export class CascadeManager {
     }
   }
 
+  public executeAll() {
+    this.execute()
+  }
+
   // 单轮执行：先算 compute（保证级联条件取到最新计算结果），再算 cascade
-  private executePass() {
+  private executePass(changedIdentifiers?: Set<string>) {
     const { rules, computes, index } = this.collectAll()
-    if (!rules.length && !computes.length) return
+    const activeComputes = computes.filter(item =>
+      hasChangedDependency(item.dependencies, changedIdentifiers)
+    )
+    const activeRules = rules.filter(item =>
+      hasChangedDependency(item.dependencies, changedIdentifiers)
+    )
+    if (!activeRules.length && !activeComputes.length) return
     this.valueCache.clear()
     // 1. compute 先算：保证 cascade 条件取到最新计算结果
-    // 有值回写时直接补跑一轮（链式计算收敛，不依赖事件重入）
-    let changed = this.applyComputes(computes)
-    if (changed) this.needsRerun = true
+    // 有值回写时直接补跑一轮，并把结果标识符传播给下游依赖
+    const computeChanged = this.applyComputes(activeComputes)
+    let changed = computeChanged.size > 0
+    if (changed) {
+      this.needsRerun = true
+      if (changedIdentifiers) {
+        computeChanged.forEach(id => changedIdentifiers.add(id))
+      }
+    }
     // 2. cascade 条件规则
-    for (const { rule, ast, hostControlId } of rules) {
+    for (const { rule, ast, hostControlId } of activeRules) {
       let matched = false
       if (ast) {
         try {
           matched = evaluate(ast, {
             resolve: this.resolveIdentifier,
+            resolveContext: this.resolveRuleContext,
             resolveSelf: () => this.resolveByControlId(hostControlId)
           })
         } catch (e) {

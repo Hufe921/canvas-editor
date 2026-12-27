@@ -1,7 +1,6 @@
 import {
   cloneProperty,
   deepClone,
-  deepCloneOmitKeys,
   deleteProperty,
   getUUID,
   isArrayEqual,
@@ -43,19 +42,25 @@ import { ImageDisplay, LocationPosition } from '../dataset/enum/Common'
 import { ControlComponent, ControlType } from '../dataset/enum/Control'
 import { EditorMode } from '../dataset/enum/Editor'
 import { ElementType } from '../dataset/enum/Element'
+import { ShapeType } from '../dataset/enum/Shape'
 import { ListStyle, ListType, UlStyle } from '../dataset/enum/List'
 import { RowFlex } from '../dataset/enum/Row'
+import { TextDirection } from '../dataset/enum/TextDirection'
 import { TraceType } from '../dataset/enum/Trace'
-import { TableBorder, TdBorder } from '../dataset/enum/table/Table'
+import {
+  TableBorder,
+  TableDisplay,
+  TdBorder
+} from '../dataset/enum/table/Table'
 import { VerticalAlign } from '../dataset/enum/VerticalAlign'
 import { DeepRequired } from '../interface/Common'
 import { IControlSelect } from '../interface/Control'
 import { IEditorOption } from '../interface/Editor'
 import { IElement, ITraceRecord } from '../interface/Element'
-import { IRowElement } from '../interface/Row'
 import { ITd } from '../interface/table/Td'
 import { ITr } from '../interface/table/Tr'
 import { mergeOption } from './option'
+import { formatNumberValueElementList, getNumberFormat } from './numberFormat'
 
 export function isElementTraceDeleted(element: IElement): boolean {
   const records = element.trace
@@ -107,6 +112,31 @@ export function unzipElementList(elementList: IElement[]): IElement[] {
     const textList = splitText(valueItem.value)
     for (let d = 0; d < textList.length; d++) {
       result.push({ ...valueItem, value: textList[d] })
+    }
+  }
+  return result
+}
+
+export function getControlPlaceholderElementList(
+  placeholder: string | IElement[]
+): IElement[] {
+  const placeholderList =
+    typeof placeholder === 'string' ? [{ value: placeholder }] : placeholder
+  const result: IElement[] = []
+  for (const placeholderElement of placeholderList) {
+    if (
+      placeholderElement.type &&
+      !TEXTLIKE_ELEMENT_TYPE.includes(placeholderElement.type)
+    ) {
+      result.push({ ...placeholderElement })
+      continue
+    }
+    const textList = splitText(placeholderElement.value)
+    for (const value of textList) {
+      result.push({
+        ...placeholderElement,
+        value: value === '\n' ? ZERO : value
+      })
     }
   }
   return result
@@ -275,6 +305,35 @@ export function formatElementList(
         }
       }
       i--
+    } else if (el.type === ElementType.FOOTNOTE) {
+      el.footnoteId = el.footnoteId || getUUID()
+      const valueList = el.valueList || []
+      formatElementList(valueList, {
+        ...options,
+        isHandleFirstElement: true,
+        isForceCompensation: true
+      })
+      for (const value of valueList) {
+        if (
+          (!value.type || TEXTLIKE_ELEMENT_TYPE.includes(value.type)) &&
+          value.size === undefined
+        ) {
+          value.size = editorOptions.footnote.size
+        }
+      }
+      el.valueList = valueList
+    } else if (el.type === ElementType.TEXT_BOX) {
+      el.id = el.id || getUUID()
+      const valueList = el.valueList || []
+      formatElementList(valueList, {
+        ...options,
+        isHandleFirstElement: true,
+        isForceCompensation: true
+      })
+      el.valueList = valueList
+    } else if (el.type === ElementType.SHAPE) {
+      el.id = el.id || getUUID()
+      el.shape = el.shape || { type: ShapeType.RECT }
     } else if (el.type === ElementType.TABLE) {
       const tableId = el.id || getUUID()
       el.id = tableId
@@ -571,6 +630,8 @@ export function formatElementList(
             isHandleFirstElement: false,
             isForceCompensation: false
           })
+          // 数值控件配置了格式：初始值按格式显示
+          formatNumberValueElementList(valueList, getNumberFormat(el.control))
           for (let v = 0; v < valueList.length; v++) {
             const element = valueList[v]
             const value = element.value
@@ -600,15 +661,14 @@ export function formatElementList(
           ...controlDefaultStyle,
           color: editorOptions.control.placeholderColor
         }
-        const placeholderStrList = splitText(placeholder)
-        for (let p = 0; p < placeholderStrList.length; p++) {
-          const value = placeholderStrList[p]
+        const placeholderList = getControlPlaceholderElementList(placeholder)
+        for (const placeholderElement of placeholderList) {
           elementList.splice(i, 0, {
             ...controlContext,
             ...thePlaceholderArgs,
+            ...placeholderElement,
             controlId,
-            value: value === '\n' ? ZERO : value,
-            type: el.type,
+            type: placeholderElement.type || el.type,
             control: el.control,
             controlComponent: ControlComponent.PLACEHOLDER
           })
@@ -866,11 +926,16 @@ export function zipElementList(
         })
         element = listElement
       }
+    } else if (
+      element.type === ElementType.FOOTNOTE ||
+      element.type === ElementType.TEXT_BOX
+    ) {
+      element.valueList = zipElementList(element.valueList || [], options)
     } else if (element.type === ElementType.TABLE) {
       if (element.trList) {
         for (let t = 0; t < element.trList.length; t++) {
           const tr = element.trList[t]
-          delete tr.id
+          if (!extraPickAttrs?.includes('id')) delete tr.id
           for (let d = 0; d < tr.tdList.length; d++) {
             const td = tr.tdList[d]
             const zipTd: ITd = {
@@ -886,6 +951,14 @@ export function zipElementList(
               const value = td[attr] as never
               if (value !== undefined) {
                 zipTd[attr] = value
+              }
+            })
+            // 按需保留单元格额外属性，value 为递归压缩内容不可覆盖
+            extraPickAttrs?.forEach(attr => {
+              if (attr === 'value') return
+              const value = td[attr as keyof ITd] as never
+              if (value !== undefined) {
+                zipTd[attr as keyof ITd] = value
               }
             })
             tr.tdList[d] = zipTd
@@ -1217,6 +1290,9 @@ export function convertElementToDom(
     tagName = 'sub'
   }
   const dom = document.createElement(tagName)
+  if (element.direction && element.direction !== TextDirection.LTR) {
+    dom.dir = element.direction
+  }
   dom.style.fontFamily = element.font || options.defaultFont
   if (element.rowFlex) {
     dom.style.textAlign = convertRowFlexToTextAlign(element.rowFlex)
@@ -1249,7 +1325,7 @@ export function convertElementToDom(
       element.rowMargin ?? options.defaultRowMargin
     ).toString()
   }
-  dom.innerText = element.value.replace(new RegExp(`${ZERO}`, 'g'), '\n')
+  dom.textContent = element.value.replace(new RegExp(`${ZERO}`, 'g'), '\n')
   return dom
 }
 
@@ -1340,13 +1416,16 @@ export function createDomFromElementList(
     const clipboardDom = document.createElement('div')
     for (let e = 0; e < payload.length; e++) {
       const element = payload[e]
+      const childCount = clipboardDom.childElementCount
       // 构造表格
       if (element.type === ElementType.TABLE) {
         const tableDom: HTMLTableElement = document.createElement('table')
         tableDom.setAttribute('cellSpacing', '0')
         tableDom.setAttribute('cellpadding', '0')
         tableDom.setAttribute('border', '0')
-        const borderStyle = '1px solid #000000'
+        const borderStyle = `${element.borderWidth ?? 1}px solid ${
+          element.borderColor || editorOptions.table.defaultBorderColor
+        }`
         // 表格边框
         if (!element.borderType || element.borderType === TableBorder.ALL) {
           tableDom.style.borderTop = borderStyle
@@ -1372,25 +1451,34 @@ export function createDomFromElementList(
           trDom.style.height = `${tr.height}px`
           for (let d = 0; d < tr.tdList.length; d++) {
             const tdDom = document.createElement('td')
-            if (!element.borderType || element.borderType === TableBorder.ALL) {
-              tdDom.style.borderBottom = tdDom.style.borderRight = '1px solid'
-            }
             const td = tr.tdList[d]
+            // 单元格单独设置边框颜色/宽度时优先使用
+            const tdBorderStyle =
+              td.borderColor || td.borderWidth
+                ? `${td.borderWidth ?? element.borderWidth ?? 1}px solid ${
+                    td.borderColor ||
+                    element.borderColor ||
+                    editorOptions.table.defaultBorderColor
+                  }`
+                : borderStyle
+            if (!element.borderType || element.borderType === TableBorder.ALL) {
+              tdDom.style.borderBottom = tdDom.style.borderRight = tdBorderStyle
+            }
             tdDom.colSpan = td.colspan
             tdDom.rowSpan = td.rowspan
             tdDom.style.verticalAlign = td.verticalAlign || 'top'
             // 单元格边框
             if (td.borderTypes?.includes(TdBorder.TOP)) {
-              tdDom.style.borderTop = borderStyle
+              tdDom.style.borderTop = tdBorderStyle
             }
             if (td.borderTypes?.includes(TdBorder.RIGHT)) {
-              tdDom.style.borderRight = borderStyle
+              tdDom.style.borderRight = tdBorderStyle
             }
             if (td.borderTypes?.includes(TdBorder.BOTTOM)) {
-              tdDom.style.borderBottom = borderStyle
+              tdDom.style.borderBottom = tdBorderStyle
             }
             if (td.borderTypes?.includes(TdBorder.LEFT)) {
-              tdDom.style.borderLeft = borderStyle
+              tdDom.style.borderLeft = tdBorderStyle
             }
             const childDom = createDomFromElementList(td.value!, options)
             tdDom.innerHTML = childDom.innerHTML
@@ -1524,8 +1612,17 @@ export function createDomFromElementList(
         if (payload[e - 1]?.type === ElementType.TITLE) {
           text = text.replace(/^\n/, '')
         }
-        dom.innerText = text.replace(new RegExp(`${ZERO}`, 'g'), '\n')
+        dom.textContent = text.replace(new RegExp(`${ZERO}`, 'g'), '\n')
         clipboardDom.append(dom)
+      }
+      const lastChild = clipboardDom.lastElementChild as HTMLElement | null
+      if (
+        clipboardDom.childElementCount > childCount &&
+        lastChild &&
+        element.direction &&
+        element.direction !== TextDirection.LTR
+      ) {
+        lastChild.dir = element.direction
       }
     }
     return clipboardDom
@@ -1541,8 +1638,15 @@ export function createDomFromElementList(
       elementGroupRowFlex.rowFlex === RowFlex.LEFT
     // 块元素使用flex否则使用text-align
     const rowFlexDom = document.createElement('div')
+    const firstElement = elementGroupRowFlex.data[0]
+    const direction = firstElement?.direction
+    const isUniformDirection = elementGroupRowFlex.data.every(
+      element => element.direction === direction
+    )
+    const hasDirectionWrapper =
+      isUniformDirection && direction && direction !== TextDirection.LTR
+    if (hasDirectionWrapper) rowFlexDom.dir = direction
     if (!isDefaultRowFlex) {
-      const firstElement = elementGroupRowFlex.data[0]
       if (getIsBlockElement(firstElement)) {
         rowFlexDom.style.display = 'flex'
         rowFlexDom.style.justifyContent = convertRowFlexToJustifyContent(
@@ -1559,8 +1663,8 @@ export function createDomFromElementList(
     }
     // 布局内容
     rowFlexDom.innerHTML = buildDom(elementGroupRowFlex.data).innerHTML
-    // 未设置行布局时无需行布局容器
-    if (!isDefaultRowFlex) {
+    // 默认 LTR 且无对齐设置时保持原有扁平 HTML 结构
+    if (!isDefaultRowFlex || hasDirectionWrapper) {
       clipboardDom.append(rowFlexDom)
     } else {
       rowFlexDom.childNodes.forEach(child => {
@@ -1569,6 +1673,20 @@ export function createDomFromElementList(
     }
   }
   return clipboardDom
+}
+
+function getDirectionByHTMLElement(
+  element: HTMLElement | null
+): TextDirection | undefined {
+  let current = element
+  while (current) {
+    const direction = current.getAttribute('dir') || current.style.direction
+    if (Object.values(TextDirection).includes(direction as TextDirection)) {
+      return direction as TextDirection
+    }
+    current = current.parentElement
+  }
+  return undefined
 }
 
 export function convertTextNodeToElement(
@@ -1597,10 +1715,12 @@ export function convertTextNodeToElement(
   } else if (anchorNode.nodeName === 'SUP' || style.verticalAlign === 'super') {
     element.type = ElementType.SUPERSCRIPT
   }
-  // 行对齐
+  // 行对齐与文字方向均按最近显式 HTML 祖先继承
   if (rowFlex !== RowFlex.LEFT) {
     element.rowFlex = rowFlex
   }
+  const direction = getDirectionByHTMLElement(anchorNode)
+  if (direction) element.direction = direction
   // 高亮色
   if (style.backgroundColor !== 'rgba(0, 0, 0, 0)') {
     element.highlight = style.backgroundColor
@@ -1638,18 +1758,22 @@ export function getElementListByHTML(
         // br元素与display:block元素需换行
         if (node.nodeName === 'BR') {
           elementList.push({
-            value: '\n'
+            value: '\n',
+            direction: getDirectionByHTMLElement(node as HTMLElement)
           })
         } else if (node.nodeName === 'A') {
           const aElement = node as HTMLLinkElement
-          const value = aElement.innerText
+          const value = aElement.textContent
+          const direction = getDirectionByHTMLElement(aElement)
           if (value) {
             elementList.push({
               type: ElementType.HYPERLINK,
               value: '',
+              direction,
               valueList: [
                 {
-                  value
+                  value,
+                  direction
                 }
               ],
               url: aElement.href
@@ -1797,13 +1921,16 @@ export function getElementListByHTML(
           const element: IElement = {
             type: ElementType.TABLE,
             value: '\n',
+            direction: getDirectionByHTMLElement(tableElement),
             colgroup: [],
             trList: []
           }
-          // colgroup
-          const colElements = tableElement.querySelectorAll('colgroup col')
-          // 基础数据
-          tableElement.querySelectorAll('tr').forEach(trElement => {
+          // colgroup（仅取当前表格，不含嵌套表格）
+          const colElements = Array.from(
+            tableElement.querySelectorAll('colgroup col')
+          ).filter(colElement => colElement.closest('table') === tableElement)
+          // 基础数据：rows 与 cells 不含嵌套表格的行与单元格
+          Array.from(tableElement.rows).forEach(trElement => {
             const trHeightStr = Number(
               window.getComputedStyle(trElement).height.replace('px', '')
             )
@@ -1812,8 +1939,7 @@ export function getElementListByHTML(
               minHeight: trHeightStr,
               tdList: []
             }
-            trElement.querySelectorAll('th,td').forEach(tdElement => {
-              const tableCell = <HTMLTableCellElement>tdElement
+            Array.from(trElement.cells).forEach(tableCell => {
               const valueList = getElementListByHTML(
                 tableCell.innerHTML,
                 options
@@ -1822,9 +1948,9 @@ export function getElementListByHTML(
                 colspan: tableCell.colSpan,
                 rowspan: tableCell.rowSpan,
                 value: valueList,
-                verticalAlign: window.getComputedStyle(tdElement)
+                verticalAlign: window.getComputedStyle(tableCell)
                   .verticalAlign as VerticalAlign,
-                width: parseFloat(window.getComputedStyle(tdElement).width)
+                width: parseFloat(window.getComputedStyle(tableCell).width)
               }
               if (tableCell.style.backgroundColor) {
                 td.backgroundColor = tableCell.style.backgroundColor
@@ -1880,7 +2006,8 @@ export function getElementListByHTML(
               !/(\n|\r\n)$/.test(nodeElement.textContent!)
             ) {
               elementList.push({
-                value: '\n'
+                value: '\n',
+                direction: getDirectionByHTMLElement(nodeElement as HTMLElement)
               })
             }
           }
@@ -1937,7 +2064,11 @@ export function getTextFromElementList(
         text += `\t`
       } else if (element.type === ElementType.HYPERLINK) {
         text += element.valueList!.map(v => v.value).join('')
-      } else if (element.type === ElementType.TITLE) {
+      } else if (
+        element.type === ElementType.TITLE ||
+        element.type === ElementType.TEXT_BOX ||
+        element.type === ElementType.SHAPE
+      ) {
         text += `${buildText(
           zipElementList(element.valueList!, { isClone: false })
         )}`
@@ -1989,18 +2120,64 @@ export function getTextFromElementList(
   )
 }
 
+// 历史快照专用克隆：与 deepCloneOmitKeys(obj, ['metrics', 'style']) 语义一致，
+// 但标量字段直接赋值不再递归，仅深拷贝实际存在的嵌套可变结构
+function cloneOmitRenderKeys<T>(value: T): T {
+  if (!value || typeof value !== 'object') {
+    return value
+  }
+  if (Array.isArray(value)) {
+    const list = value as unknown[]
+    const clonedArray: unknown[] = new Array(list.length)
+    for (let i = 0; i < list.length; i++) {
+      clonedArray[i] = cloneOmitRenderKeys(list[i])
+    }
+    return clonedArray as T
+  }
+  const cloned: Record<string, unknown> = {}
+  for (const key in value) {
+    if (key === 'metrics' || key === 'style') continue
+    const item = (value as Record<string, unknown>)[key]
+    cloned[key] =
+      item && typeof item === 'object' ? cloneOmitRenderKeys(item) : item
+  }
+  return cloned as T
+}
+
 export function getSlimCloneElementList(elementList: IElement[]) {
-  return deepCloneOmitKeys<IElement[], IRowElement>(elementList, [
-    'metrics',
-    'style'
-  ])
+  const clonedList = new Array<IElement>(elementList.length)
+  for (let i = 0; i < elementList.length; i++) {
+    clonedList[i] = cloneOmitRenderKeys(elementList[i])
+  }
+  return clonedList
+}
+
+// 非独占行表格：作为行内盒子参与排版，可与文字同行
+export function getIsEmbedTable(element?: IElement) {
+  return (
+    element?.type === ElementType.TABLE &&
+    element.tableDisplay === TableDisplay.BLOCK
+  )
 }
 
 export function getIsBlockElement(element?: IElement) {
   return (
     !!element?.type &&
+    // 非独占行表格参与行内排版，不作为块元素
+    !getIsEmbedTable(element) &&
     (BLOCK_ELEMENT_TYPE.includes(element.type) ||
-      element.imgDisplay === ImageDisplay.INLINE)
+      element.imgDisplay === ImageDisplay.INLINE ||
+      // 上下型环绕形状独占一行
+      element.shapeDisplay === ImageDisplay.INLINE)
+  )
+}
+
+// 行内形状：嵌入型/上下型随文字排版，其余为浮动锚点
+export function getIsShapeInFlow(element?: IElement) {
+  return (
+    element?.type === ElementType.SHAPE &&
+    (element.shapeDisplay === ImageDisplay.BLOCK ||
+      element.shapeDisplay === ImageDisplay.INLINE)
   )
 }
 
@@ -2160,4 +2337,15 @@ export function visitElementTree(
       visitElementTree(el.valueList, visitor)
     }
   }
+}
+
+// 段首换行符可能携带上一段落属性（尾随\n风格数据/格式克隆），
+// 段落首行缩进属性优先读段内第一个内容元素，空段落退回换行符自身
+export function getFirstLineIndentElement(
+  elementList: IElement[],
+  zeroIndex: number
+): IElement | undefined {
+  const next = elementList[zeroIndex + 1]
+  if (next && next.value !== ZERO && !next.listWrap) return next
+  return elementList[zeroIndex]
 }

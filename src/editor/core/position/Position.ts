@@ -4,6 +4,7 @@ import { ControlComponent } from '../../dataset/enum/Control'
 import {
   IComputePageRowPositionPayload,
   IComputePageRowPositionResult,
+  IComputePositionListPayload,
   IComputeRowPositionPayload,
   IFloatPosition,
   IGetFloatPositionByXYPayload,
@@ -11,6 +12,8 @@ import {
 } from '../../interface/Position'
 import { IEditorOption } from '../../interface/Editor'
 import { IElement, IElementPosition } from '../../interface/Element'
+import { IRow } from '../../interface/Row'
+import { BidiCaretAffinity, IRange } from '../../interface/Range'
 import { ITd } from '../../interface/table/Td'
 import {
   ICurrentPosition,
@@ -20,12 +23,55 @@ import {
 } from '../../interface/Position'
 import { Draw } from '../draw/Draw'
 import { EditorMode, EditorZone } from '../../dataset/enum/Editor'
+import { TextDirection } from '../../dataset/enum/TextDirection'
+import { BidiResolver } from '../bidi/resolver/BidiResolver'
+import { getNearestBidiCaret } from '../bidi/resolver/BidiCaret'
 import { deepClone, isRectIntersect } from '../../utils'
+import { getRotatedRectSize } from '../../utils/image'
+import { getTableTopOffset, getTableVisualLeftTop } from '../../utils/table'
 import { ImageDisplay } from '../../dataset/enum/Common'
 import { DeepRequired } from '../../interface/Common'
 import { EventBus } from '../event/eventbus/EventBus'
 import { EventBusMap } from '../../interface/EventBus'
-import { getIsBlockElement } from '../../utils/element'
+import {
+  getFirstLineIndentElement,
+  getIsBlockElement,
+  getIsEmbedTable,
+  getIsShapeInFlow
+} from '../../utils/element'
+
+function isPointInRotatedRect(
+  x: number,
+  y: number,
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  rotation: number
+): boolean {
+  const radian = (rotation * Math.PI) / 180
+  const cos = Math.cos(radian)
+  const sin = Math.sin(radian)
+  const offsetX = x - left - width / 2
+  const offsetY = y - top - height / 2
+  const localX = offsetX * cos + offsetY * sin
+  const localY = -offsetX * sin + offsetY * cos
+  return Math.abs(localX) <= width / 2 && Math.abs(localY) <= height / 2
+}
+
+// 单页新增位置信息的缓存切片
+interface IPagePositionCache {
+  positionList: IElementPosition[]
+  floatPositionList: IFloatPosition[]
+  tablePagingPositionList: IElementPosition[]
+  // 行对象会被增量排版原地修正索引，必须额外保存上一轮数值
+  rowList: IRow[]
+  rowStartIndexList: number[]
+  startRowIndex: number
+  startX: number
+  startY: number
+  innerWidth: number
+}
 
 export class Position {
   private cursorPosition: IElementPosition | null
@@ -36,16 +82,20 @@ export class Position {
   // 片段位置按页索引（命中与片段查找只扫当前页，避免全表线性扫描）
   private tablePagingPositionMap: Map<number, IElementPosition[]>
   private floatPositionList: IFloatPosition[]
+  // 每页新增位置信息的缓存：行级增量计算后首个变动页之前的页可直接复用
+  private pagePositionCacheList: IPagePositionCache[]
 
   private draw: Draw
   private eventBus: EventBus<EventBusMap>
   private options: DeepRequired<IEditorOption>
+  private bidiResolver: BidiResolver | null = null
 
   constructor(draw: Draw) {
     this.positionList = []
     this.tablePagingPositionList = []
     this.tablePagingPositionMap = new Map()
     this.floatPositionList = []
+    this.pagePositionCacheList = []
     this.cursorPosition = null
     this.positionContext = {
       isTable: false,
@@ -254,12 +304,38 @@ export class Position {
   }
 
   public getPositionList(): IElementPosition[] {
+    if (this.positionContext.isTextBox) {
+      return this.draw
+        .getTextBox()
+        .getPositionListByContext(this.positionContext)
+    }
+    if (this.positionContext.isShape) {
+      return this.draw.getShape().getPositionListByContext(this.positionContext)
+    }
+    if (this.positionContext.isFootnote) {
+      return this.draw
+        .getFootnote()
+        .getPositionListByContext(this.positionContext)
+    }
     return this.positionContext.isTable
       ? this.getTablePositionList(this.draw.getOriginalElementList())
       : this.getOriginalPositionList()
   }
 
   public getMainPositionList(): IElementPosition[] {
+    if (this.positionContext.isTextBox) {
+      return this.draw
+        .getTextBox()
+        .getPositionListByContext(this.positionContext)
+    }
+    if (this.positionContext.isShape) {
+      return this.draw.getShape().getPositionListByContext(this.positionContext)
+    }
+    if (this.positionContext.isFootnote) {
+      return this.draw
+        .getFootnote()
+        .getPositionListByContext(this.positionContext)
+    }
     return this.positionContext.isTable
       ? this.getTablePositionList(this.draw.getOriginalMainElementList())
       : this.positionList
@@ -278,6 +354,88 @@ export class Position {
       return footer.getPositionList(direction)
     }
     return this.positionList
+  }
+
+  public getPositionListByRange(range: IRange): IElementPosition[] {
+    const zone = range.zone || EditorZone.MAIN
+    const direction = this.draw.getPageDirection(this.draw.getPageNo())
+    let sourceElementList = this.draw.getOriginalMainElementList()
+    let positionList = this.positionList
+    if (zone === EditorZone.HEADER) {
+      const header = this.draw.getHeader()
+      sourceElementList = header.getElementList()
+      positionList = header.getPositionList(direction)
+    } else if (zone === EditorZone.FOOTER) {
+      const footer = this.draw.getFooter()
+      sourceElementList = footer.getElementList()
+      positionList = footer.getPositionList(direction)
+    }
+    if (!range.tableId) return positionList
+    // 跨行跨列是单元格选区，不是单元格内文本选区
+    if (
+      range.startTrIndex !== range.endTrIndex ||
+      range.startTdIndex !== range.endTdIndex
+    ) {
+      return []
+    }
+    const tablePath = this._findTablePathByRange(sourceElementList, range)
+    if (!tablePath) return []
+    return (
+      this.getTableTdByContext(sourceElementList, {
+        isTable: true,
+        ...tablePath[tablePath.length - 1],
+        tablePath
+      })?.positionList || []
+    )
+  }
+
+  private _findTablePathByRange(
+    elementList: IElement[],
+    range: IRange,
+    parentPath: ITablePositionContext[] = []
+  ): ITablePositionContext[] | null {
+    for (let index = 0; index < elementList.length; index++) {
+      const element = elementList[index]
+      if (element.type !== ElementType.TABLE || !element.trList) continue
+      if (element.id === range.tableId) {
+        const trIndex = range.startTrIndex
+        const tdIndex = range.startTdIndex
+        if (trIndex === undefined || tdIndex === undefined) return null
+        const tr = element.trList[trIndex]
+        const td = tr?.tdList[tdIndex]
+        if (!tr || !td) return null
+        return [
+          ...parentPath,
+          {
+            index,
+            trIndex,
+            tdIndex,
+            tdId: td.id,
+            trId: tr.id,
+            tableId: element.id
+          }
+        ]
+      }
+      for (let trIndex = 0; trIndex < element.trList.length; trIndex++) {
+        const tr = element.trList[trIndex]
+        for (let tdIndex = 0; tdIndex < tr.tdList.length; tdIndex++) {
+          const td = tr.tdList[tdIndex]
+          const tablePath = this._findTablePathByRange(td.value, range, [
+            ...parentPath,
+            {
+              index,
+              trIndex,
+              tdIndex,
+              tdId: td.id,
+              trId: tr.id,
+              tableId: element.id
+            }
+          ])
+          if (tablePath) return tablePath
+        }
+      }
+    }
+    return null
   }
 
   public getOriginalMainPositionList(): IElementPosition[] {
@@ -318,15 +476,21 @@ export class Position {
     const { index, isTable, zone } = floatPosition
     if (isTable && index !== undefined) {
       let positionList: IElementPosition[]
+      let tableElement: IElement | undefined
       const zoneDirection = this.draw.getPageDirection(
         floatPosition.pageNo ?? this.draw.getPageNo()
       )
       if (zone === EditorZone.HEADER) {
-        positionList = this.draw.getHeader().getPositionList(zoneDirection)
+        const header = this.draw.getHeader()
+        positionList = header.getPositionList(zoneDirection)
+        tableElement = header.getElementList()[index]
       } else if (zone === EditorZone.FOOTER) {
-        positionList = this.draw.getFooter().getPositionList(zoneDirection)
+        const footer = this.draw.getFooter()
+        positionList = footer.getPositionList(zoneDirection)
+        tableElement = footer.getElementList()[index]
       } else {
         positionList = this.positionList
+        tableElement = this.draw.getOriginalElementList()[index]
       }
       let tablePosition = positionList[index]
       // 表格跨页时按浮动元素所在页定位片段（同页多栏按所在位置坐标区分）
@@ -339,11 +503,11 @@ export class Position {
           ) || tablePosition
       }
       if (tablePosition) {
-        const {
-          coordinate: {
-            leftTop: [tableX, tableY]
-          }
-        } = tablePosition
+        // 浮动元素坐标相对表格可视原点（非独占行表格不贴行顶）
+        const [tableX, tableY] = getTableVisualLeftTop(
+          tableElement,
+          tablePosition
+        )
         x += tableX
         y += tableY
       }
@@ -400,22 +564,57 @@ export class Position {
       const effectiveInnerWidth =
         inColumn && columnLayout ? columnLayout.width : innerWidth
       x += columnOffset
+      let rowOffsetX = curRow.offsetX || 0
       // 行存在环绕的可能性均不设置行布局
       if (!curRow.isSurround) {
         // 计算行偏移量（行居中、居右）
-        const curRowWidth = curRow.width + (curRow.offsetX || 0)
+        // 右缩进与换行扣减取同一值（行首元素的段落右缩进），对齐时计入行占位宽度
+        const indentRightElement = getFirstLineIndentElement(
+          curRow.elementList,
+          0
+        )
+        const offsetRight =
+          (indentRightElement?.indentRight || 0) * this.options.scale
+        const curRowWidth = curRow.width + (curRow.offsetX || 0) + offsetRight
+        const isRightAlign =
+          curRow.rowFlex === RowFlex.RIGHT ||
+          (curRow.rowFlex === RowFlex.START &&
+            curRow.direction === TextDirection.RTL) ||
+          (curRow.rowFlex === RowFlex.END &&
+            curRow.direction !== TextDirection.RTL) ||
+          (!curRow.rowFlex && curRow.direction === TextDirection.RTL)
         if (curRow.rowFlex === RowFlex.CENTER) {
           x += (effectiveInnerWidth - curRowWidth) / 2
-        } else if (curRow.rowFlex === RowFlex.RIGHT) {
+        } else if (isRightAlign) {
           x += effectiveInnerWidth - curRowWidth
+          // RTL 右对齐已在可用宽度中预留列表/缩进空间
+          if (curRow.direction === TextDirection.RTL) rowOffsetX = 0
         }
       }
       // 当前行X/Y轴偏移量
-      x += curRow.offsetX || 0
+      x += rowOffsetX
       y += curRow.offsetY || 0
-      // 当前td所在位置
-      const tablePreX = x
-      const tablePreY = y
+      // 默认 LTR 行不创建 BiDi 结果；方向行仅派生视觉坐标，逻辑下标不变
+      const bidiResult = curRow.direction
+        ? (this.bidiResolver ??= new BidiResolver()).resolve(
+            curRow.elementList,
+            curRow.direction
+          )
+        : null
+      const visualXList = bidiResult
+        ? new Array<number>(curRow.elementList.length)
+        : null
+      if (bidiResult && visualXList) {
+        let visualX = x
+        for (const visualIndex of bidiResult.visualIndexes) {
+          const visualElement = curRow.elementList[visualIndex]
+          visualXList[visualIndex] = visualX
+          visualX +=
+            (visualElement.left || 0) +
+            (visualElement.translateX || 0) * scale +
+            visualElement.metrics.width
+        }
+      }
       for (let j = 0; j < curRow.elementList.length; j++) {
         const element = curRow.elementList[j]
         // 表格跨页片段行：同一数据元素对应多个视觉片段（跨页/跨栏），
@@ -429,9 +628,13 @@ export class Position {
           !traceParticle.isTraceHidden(element) &&
           ((element.imgDisplay !== ImageDisplay.INLINE &&
             element.type === ElementType.IMAGE) ||
-            element.type === ElementType.LATEX)
+            element.type === ElementType.LATEX ||
+            // 嵌入型形状与普通行内图片同款偏移
+            (getIsShapeInFlow(element) &&
+              element.shapeDisplay !== ImageDisplay.INLINE))
             ? curRow.ascent - metrics.height
             : curRow.ascent
+        if (visualXList) x = visualXList[j]
         // 偏移量（内部计算使用）
         if (element.left) {
           x += element.left
@@ -454,6 +657,7 @@ export class Position {
           lineHeight: curRow.height,
           isFirstLetter: j === 0,
           isLastLetter: j === curRow.elementList.length - 1,
+          ...(bidiResult ? { bidiLevel: bidiResult.levels[j] } : {}),
           columnIndex: curRow.columnIndex,
           coordinate: {
             leftTop: [x, y],
@@ -476,7 +680,11 @@ export class Position {
           }
           // 兼容浮动元素初始坐标为空的情况-默认使用左上坐标
           if (!element.imgFloatPosition) {
-            const tableLeftTop = tablePosition?.coordinate.leftTop
+            // 表格内坐标相对表格可视原点（非独占行表格不贴行顶）
+            const tableLeftTop =
+              payload.tableElement && tablePosition
+                ? getTableVisualLeftTop(payload.tableElement, tablePosition)
+                : undefined
             element.imgFloatPosition = {
               x: tableLeftTop ? x - tableLeftTop[0] : x,
               y: tableLeftTop ? y - tableLeftTop[1] : y,
@@ -495,10 +703,22 @@ export class Position {
             zone
           })
         }
+        // 文本框和浮动形状锚点不占版面，沿用上一位置信息
+        if (
+          element.type === ElementType.TEXT_BOX ||
+          (element.type === ElementType.SHAPE && !getIsShapeInFlow(element))
+        ) {
+          const prePosition = positionList[positionList.length - 1]
+          if (prePosition) {
+            positionItem.metrics = prePosition.metrics
+            positionItem.coordinate = prePosition.coordinate
+          }
+        }
         // 表格跨页片段：首个非续排片段位置入主列表（保持与元素列表一一对应），
         // 所有片段入侧边列表；元素索引始终递增
+        // （非独占行表格的片段行可携带同行文字，仅表格元素使用片段位置）
         const tableFragment = curRow.tableFragment
-        if (tableFragment) {
+        if (tableFragment && element.type === ElementType.TABLE) {
           positionItem.tableFragment = tableFragment
           curRow.fragmentPosition = positionItem
           this.tablePagingPositionList.push(positionItem)
@@ -516,6 +736,12 @@ export class Position {
           positionList.push(positionItem)
         }
         index++
+        // 表格可视原点：独占行表格贴行顶，非独占行表格按行内盒子垂直对齐后的度量定位
+        //（可视偏移相对行顶，已含行基线，不可再叠加 offsetY）
+        const tableX = x
+        const tableY = getIsEmbedTable(element)
+          ? y + getTableTopOffset(element, positionItem)
+          : y + offsetY
         x += metrics.width
         // 计算表格内元素位置
         if (
@@ -566,31 +792,27 @@ export class Position {
                   .getTableParticle()
                   .getTdWindowOffsetY(windowStart, tableFragment)
               : 0
-            const drawRowResult = this.computePageRowPosition({
+            this.computePageRowPosition({
               positionList: tdPositionList,
               rowList,
               pageNo,
               startRowIndex,
               startIndex,
-              startX:
-                (td.x! + tdPadding[3]) * scale +
-                tablePreX +
-                (element.translateX || 0) * scale,
-              startY: (td.y! + tdPadding[0]) * scale + tablePreY + drawnOffsetY,
+              startX: (td.x! + tdPadding[3]) * scale + tableX,
+              startY: (td.y! + tdPadding[0]) * scale + tableY + drawnOffsetY,
               innerWidth: (td.width! - tdPaddingWidth) * scale,
               isTable: true,
               index: index - 1,
               tdIndex: td.tdIndex!,
               trIndex: td.rowIndex!,
               zone,
+              tableElement: element,
               tablePosition: positionItem
             })
             // 垂直对齐方式（拆分窗口单元格按顶端对齐）
             if (!isSplitWindow) {
               this._offsetTdPositionByVerticalAlign(td, tdPositionList)
             }
-            x = drawRowResult.x
-            y = drawRowResult.y
           }
           // 续页回显表头：仅用于绘制的一次性位置，不参与命中
           if (tableFragment?.repeatTrIndexes?.length) {
@@ -607,17 +829,15 @@ export class Position {
                   pageNo,
                   startRowIndex: 0,
                   startIndex: 0,
-                  startX:
-                    (td.x! + tdPadding[3]) * scale +
-                    tablePreX +
-                    (element.translateX || 0) * scale,
-                  startY: (repeatAccHeight + tdPadding[0]) * scale + tablePreY,
+                  startX: (td.x! + tdPadding[3]) * scale + tableX,
+                  startY: (repeatAccHeight + tdPadding[0]) * scale + tableY,
                   innerWidth: (td.width! - tdPaddingWidth) * scale,
                   isTable: true,
                   index: index - 1,
                   tdIndex: d,
                   trIndex,
                   zone,
+                  tableElement: element,
                   tablePosition: positionItem
                 })
                 this._offsetTdPositionByVerticalAlign(td, positionList)
@@ -626,9 +846,6 @@ export class Position {
               repeatAccHeight += tr.height!
             }
           }
-          // 恢复初始x、y
-          x = tablePreX
-          y = tablePreY
         }
       }
       x = startX
@@ -670,36 +887,159 @@ export class Position {
     }
   }
 
-  public computePositionList() {
-    // 置空原位置信息
-    this.positionList = []
-    this.tablePagingPositionList = []
-    this.tablePagingPositionMap.clear()
+  public computePositionList(payload?: IComputePositionListPayload) {
     // 按每页行计算（混排横竖版时每页宽度/边距可能不同，按页取值）
     const pageRowList = this.draw.getPageRowList()
-    // 起始位置受页眉影响
+    const fromPageNo = payload?.fromPageNo ?? 0
+    const cache = this.pagePositionCacheList
+    const isResume =
+      fromPageNo > 0 &&
+      cache.length >= fromPageNo &&
+      pageRowList.length > fromPageNo
+    if (isResume) {
+      const keptCache = cache.slice(0, fromPageNo)
+      this.positionList = keptCache.flatMap(c => c.positionList)
+      // 页眉页脚浮动信息已在本次渲染重新追加（当前列表前部），正文按页恢复
+      this.floatPositionList = [
+        ...this.floatPositionList,
+        ...keptCache.flatMap(c => c.floatPositionList)
+      ]
+      this.tablePagingPositionList = keptCache.flatMap(
+        c => c.tablePagingPositionList
+      )
+      for (const key of [...this.tablePagingPositionMap.keys()]) {
+        if (key >= fromPageNo) {
+          this.tablePagingPositionMap.delete(key)
+        }
+      }
+      this.pagePositionCacheList = keptCache
+    } else {
+      this.positionList = []
+      this.tablePagingPositionList = []
+      this.tablePagingPositionMap.clear()
+      this.pagePositionCacheList = []
+    }
+    const startPageNo = isResume ? fromPageNo : 0
     const header = this.draw.getHeader()
     let startRowIndex = 0
-    for (let i = 0; i < pageRowList.length; i++) {
-      const rowList = pageRowList[i]
-      if (!rowList?.length) continue
-      const startIndex = rowList[0].startIndex
+    for (let i = 0; i < startPageNo; i++) {
+      startRowIndex += pageRowList[i]?.length || 0
+    }
+    for (let i = startPageNo; i < pageRowList.length; i++) {
+      const rowList = pageRowList[i] || []
+      const previousCache = cache[i]
       const { margins, innerWidth } = this.draw.getPageSize(i)
       const startX = margins[3]
-      // 每页页眉禁用状态不同，startY 需按页计算
       const startY = margins[0] + header.getExtraHeight(i)
-      this.computePageRowPosition({
-        positionList: this.positionList,
-        rowList,
-        pageNo: i,
+      if (
+        payload?.isReuseUnchangedPages &&
+        previousCache &&
+        this._isPagePositionReusable(
+          previousCache,
+          rowList,
+          startX,
+          startY,
+          innerWidth
+        )
+      ) {
+        this._reusePagePosition(previousCache, rowList, startRowIndex, i)
+        this.pagePositionCacheList.push({
+          positionList: previousCache.positionList,
+          floatPositionList: previousCache.floatPositionList,
+          tablePagingPositionList: previousCache.tablePagingPositionList,
+          rowList: rowList.slice(),
+          rowStartIndexList: rowList.map(row => row.startIndex),
+          startRowIndex,
+          startX,
+          startY,
+          innerWidth
+        })
+        startRowIndex += rowList.length
+        continue
+      }
+      const markPosition = this.positionList.length
+      const markFloat = this.floatPositionList.length
+      const markTablePaging = this.tablePagingPositionList.length
+      if (rowList.length) {
+        this.computePageRowPosition({
+          positionList: this.positionList,
+          rowList,
+          pageNo: i,
+          startRowIndex,
+          startIndex: rowList[0].startIndex,
+          startX,
+          startY,
+          innerWidth
+        })
+      }
+      this.pagePositionCacheList.push({
+        positionList: this.positionList.slice(markPosition),
+        floatPositionList: this.floatPositionList.slice(markFloat),
+        tablePagingPositionList:
+          this.tablePagingPositionList.slice(markTablePaging),
+        rowList: rowList.slice(),
+        rowStartIndexList: rowList.map(row => row.startIndex),
         startRowIndex,
-        startIndex,
         startX,
         startY,
         innerWidth
       })
       startRowIndex += rowList.length
     }
+  }
+
+  private _isPagePositionReusable(
+    cache: IPagePositionCache,
+    rowList: IRow[],
+    startX: number,
+    startY: number,
+    innerWidth: number
+  ): boolean {
+    if (
+      cache.rowList.length !== rowList.length ||
+      cache.startX !== startX ||
+      cache.startY !== startY ||
+      cache.innerWidth !== innerWidth
+    ) {
+      return false
+    }
+    let elementCount = 0
+    for (let i = 0; i < rowList.length; i++) {
+      const row = rowList[i]
+      // 跨页表格的片段位置依赖前页续排状态，不参与单页独立复用
+      if (cache.rowList[i] !== row || row.tableFragment) return false
+      elementCount += row.elementList.length
+    }
+    return cache.positionList.length === elementCount
+  }
+
+  private _reusePagePosition(
+    cache: IPagePositionCache,
+    rowList: IRow[],
+    startRowIndex: number,
+    pageNo: number
+  ): void {
+    const rowIndexDelta = startRowIndex - cache.startRowIndex
+    let positionIndex = 0
+    for (let r = 0; r < rowList.length; r++) {
+      const row = rowList[r]
+      const elementIndexDelta = row.startIndex - cache.rowStartIndexList[r]
+      for (let e = 0; e < row.elementList.length; e++) {
+        const position = cache.positionList[positionIndex++]
+        position.index += elementIndexDelta
+        position.rowIndex += rowIndexDelta
+      }
+    }
+    for (const position of cache.positionList) {
+      this.positionList.push(position)
+    }
+    for (const floatPosition of cache.floatPositionList) {
+      this.floatPositionList.push(floatPosition)
+    }
+    for (const position of cache.tablePagingPositionList) {
+      this.tablePagingPositionList.push(position)
+    }
+    this.tablePagingPositionMap.set(pageNo, cache.tablePagingPositionList)
   }
 
   public computeRowPosition(
@@ -787,6 +1127,7 @@ export class Position {
         if (windowEnd <= windowStart) continue
         const tdTop =
           tablePosition.coordinate.leftTop[1] +
+          getTableTopOffset(element, tablePosition) +
           td.y! * scale +
           this.draw.getTableParticle().getTdWindowOffsetY(windowStart, fragment)
         const tdBottom = tdTop + (windowEnd - windowStart) * scale
@@ -797,6 +1138,7 @@ export class Position {
         y,
         td,
         pageNo,
+        tableElement: element,
         tablePosition,
         isTable: true,
         elementList: td.value,
@@ -846,8 +1188,128 @@ export class Position {
           trId: tr.id,
           tableId: element.id,
           tablePath: [tablePathItem],
-          hitLineStartIndex
+          hitLineStartIndex,
+          bidiAffinity: childPosition.bidiAffinity
         }
+      }
+    }
+    return null
+  }
+
+  // 脚注正文有独立的数据下标，但位置上下文始终锚定正文引用元素
+  private _getFootnotePositionByXY(
+    x: number,
+    y: number,
+    pageNo: number
+  ): ICurrentPosition | null {
+    const layoutList = this.draw.getFootnote().getPageLayoutList(pageNo)
+    if (!layoutList.length) return null
+    const { margins, innerWidth } = this.draw.getPageSize(pageNo)
+    for (const layout of layoutList) {
+      const positionList = layout.positionList
+      if (!positionList.length) continue
+      const firstPosition = positionList[0]
+      const lastPosition = positionList[positionList.length - 1]
+      const firstOffsetY = layout.rowList[firstPosition.rowIndex]?.offsetY || 0
+      if (
+        x < margins[3] ||
+        x > margins[3] + innerWidth ||
+        y < firstPosition.coordinate.leftTop[1] - firstOffsetY ||
+        y > lastPosition.coordinate.leftBottom[1]
+      ) {
+        continue
+      }
+      const createPosition = (
+        footnoteValueIndex: number,
+        hitLineStartIndex?: number,
+        bidiAffinity?: BidiCaretAffinity
+      ): ICurrentPosition => ({
+        index: layout.referenceIndex,
+        isFootnote: true,
+        footnoteId: layout.id,
+        footnoteValueIndex,
+        isDirectHit: true,
+        hitLineStartIndex,
+        bidiAffinity
+      })
+      for (const position of positionList) {
+        const {
+          index,
+          left,
+          isFirstLetter,
+          bidiLevel,
+          coordinate: { leftTop, rightTop, leftBottom }
+        } = position
+        if (
+          leftTop[0] - left <= x &&
+          rightTop[0] >= x &&
+          leftTop[1] <= y &&
+          leftBottom[1] >= y
+        ) {
+          const element = layout.element.valueList?.[index]
+          if (!element) continue
+          let footnoteValueIndex = index
+          let hitLineStartIndex: number | undefined
+          let bidiAffinity: BidiCaretAffinity | undefined
+          if (element.value !== ZERO) {
+            const valueWidth = rightTop[0] - leftTop[0]
+            const isRtl = bidiLevel !== undefined && bidiLevel % 2 === 1
+            const isBefore = isRtl
+              ? x > leftTop[0] + valueWidth / 2
+              : x < leftTop[0] + valueWidth / 2
+            if (bidiLevel !== undefined) {
+              bidiAffinity = isBefore ? 'before' : 'after'
+            }
+            if (isBefore) {
+              footnoteValueIndex = Math.max(index - 1, 0)
+              if (isFirstLetter && index > 0) {
+                hitLineStartIndex = index
+              }
+            }
+          }
+          return createPosition(
+            footnoteValueIndex,
+            hitLineStartIndex,
+            bidiAffinity
+          )
+        }
+      }
+      // 点击行尾或行首空白时，命中当前可见行而不是正文最后一行
+      const lastLetterList = positionList.filter(
+        position => position.isLastLetter
+      )
+      for (const lastLetter of lastLetterList) {
+        const { index, rowIndex, coordinate } = lastLetter
+        const rowOffsetY = layout.rowList[rowIndex]?.offsetY || 0
+        if (
+          y <= coordinate.leftTop[1] - rowOffsetY ||
+          y > coordinate.leftBottom[1]
+        ) {
+          continue
+        }
+        const headPosition = positionList.find(
+          position => position.rowIndex === rowIndex
+        )!
+        if (headPosition.bidiLevel !== undefined) {
+          const rowPositionList = positionList.filter(
+            position => position.rowIndex === rowIndex
+          )
+          const caret = getNearestBidiCaret(rowPositionList, x)
+          if (caret) {
+            return createPosition(
+              Math.max(caret.index, 0),
+              caret.hitLineStartIndex,
+              caret.affinity
+            )
+          }
+        }
+        if (x < headPosition.coordinate.leftTop[0]) {
+          return createPosition(
+            Math.max(headPosition.index - 1, 0),
+            headPosition.index > 0 ? headPosition.index : undefined
+          )
+        }
+        return createPosition(index)
       }
     }
     return null
@@ -866,6 +1328,18 @@ export class Position {
     const curPageNo = payload.pageNo ?? this.draw.getPageNo()
     const isMainActive = zoneManager.isMainActive()
     const positionNo = curPageNo
+    if (!isTable && isMainActive && !payload.elementList) {
+      const textBoxPosition = this.draw
+        .getTextBox()
+        .getPositionByXY(x, y, curPageNo)
+      if (textBoxPosition) return textBoxPosition
+      const shapePosition = this.draw
+        .getShape()
+        .getPositionByXY(x, y, curPageNo, [ImageDisplay.FLOAT_TOP])
+      if (shapePosition) return shapePosition
+      const footnotePosition = this._getFootnotePositionByXY(x, y, curPageNo)
+      if (footnotePosition) return footnotePosition
+    }
     // 验证浮于文字上方元素
     if (!isTable) {
       const floatTopPosition = this.getFloatPositionByXY({
@@ -874,12 +1348,23 @@ export class Position {
       })
       if (floatTopPosition) return floatTopPosition
     }
+    // 验证行内形状：点击选中形状对象而非落光标
+    if (!isTable && isMainActive && !payload.elementList) {
+      const flowShapePosition = this.draw
+        .getShape()
+        .getPositionByXY(x, y, curPageNo, [
+          ImageDisplay.BLOCK,
+          ImageDisplay.INLINE
+        ])
+      if (flowShapePosition) return flowShapePosition
+    }
     // 普通元素
     for (let j = 0; j < positionList.length; j++) {
       const {
         index,
         pageNo,
         left,
+        ascent,
         isFirstLetter,
         coordinate: { leftTop, rightTop, leftBottom }
       } = positionList[j]
@@ -888,15 +1373,34 @@ export class Position {
         if (positionNo !== pageNo) continue
         if (pageNo > positionNo) break
       }
-      // 命中元素
-      if (
+      const element = elementList[j]
+      let isHit =
         leftTop[0] - left <= x &&
         rightTop[0] >= x &&
         leftTop[1] <= y &&
         leftBottom[1] >= y
-      ) {
+      if (element.type === ElementType.IMAGE && element.imgRotation) {
+        const { scale } = this.options
+        const width = element.width! * scale
+        const height = element.height! * scale
+        const rotatedSize = getRotatedRectSize(
+          width,
+          height,
+          element.imgRotation
+        )
+        isHit = isPointInRotatedRect(
+          x,
+          y,
+          leftTop[0] - left + (rotatedSize.width - width) / 2,
+          leftTop[1] + ascent + (rotatedSize.height - height) / 2,
+          width,
+          height,
+          element.imgRotation
+        )
+      }
+      // 命中元素
+      if (isHit) {
         let curPositionIndex = j
-        const element = elementList[j]
         // 表格被命中
         if (element.type === ElementType.TABLE) {
           const tableChildPosition = this._getTableChildPositionByXY({
@@ -909,15 +1413,18 @@ export class Position {
           })
           if (tableChildPosition) return tableChildPosition
         }
-        // 图片区域均为命中
+        // 图片区域均为命中（控件占位图片按文本占位处理，不进入图片交互）
         if (
           element.type === ElementType.IMAGE ||
           element.type === ElementType.LATEX
         ) {
+          const isControlPlaceholder =
+            element.controlComponent === ControlComponent.PLACEHOLDER
           return {
             index: curPositionIndex,
             isDirectHit: true,
-            isImage: true
+            isControl: isControlPlaceholder,
+            isImage: !isControlPlaceholder
           }
         }
         if (
@@ -971,10 +1478,19 @@ export class Position {
           }
         }
         let hitLineStartIndex: number | undefined
+        let bidiAffinity: BidiCaretAffinity | undefined
         // 判断是否在文字中间前后
         if (elementList[index].value !== ZERO) {
           const valueWidth = rightTop[0] - leftTop[0]
-          if (x < leftTop[0] + valueWidth / 2) {
+          const bidiLevel = positionList[j].bidiLevel
+          const isRtl = bidiLevel !== undefined && bidiLevel % 2 === 1
+          const isBefore = isRtl
+            ? x > leftTop[0] + valueWidth / 2
+            : x < leftTop[0] + valueWidth / 2
+          if (bidiLevel !== undefined) {
+            bidiAffinity = isBefore ? 'before' : 'after'
+          }
+          if (isBefore) {
             curPositionIndex = j - 1
             if (isFirstLetter) {
               hitLineStartIndex = j
@@ -984,8 +1500,13 @@ export class Position {
         return {
           isDirectHit: true,
           hitLineStartIndex,
+          bidiAffinity,
           index: curPositionIndex,
-          isControl: !!element.controlId
+          isControl: !!element.controlId,
+          footnoteId:
+            element.type === ElementType.FOOTNOTE
+              ? element.footnoteId
+              : undefined
         }
       }
     }
@@ -1027,15 +1548,23 @@ export class Position {
         imgDisplays: [ImageDisplay.FLOAT_BOTTOM]
       })
       if (floatBottomPosition) return floatBottomPosition
+      // 衬底形状点文字优先，点空白才命中
+      if (isMainActive && !payload.elementList) {
+        const floatBottomShapePosition = this.draw
+          .getShape()
+          .getPositionByXY(x, y, curPageNo, [ImageDisplay.FLOAT_BOTTOM])
+        if (floatBottomShapePosition) return floatBottomShapePosition
+      }
     }
     // 非命中区域
     let isLastArea = false
     let curPositionIndex = -1
     let hitLineStartIndex: number | undefined
+    let bidiAffinity: BidiCaretAffinity | undefined
     // 判断是否在表格内
     if (isTable) {
       const { scale } = this.options
-      const { td, tablePosition } = payload
+      const { td, tableElement, tablePosition } = payload
       if (td && tablePosition) {
         const { leftTop } = tablePosition.coordinate
         // 跨页片段内 td.y 相对整表，需按片段偏移；
@@ -1050,8 +1579,12 @@ export class Position {
           fragmentOffsetY =
             (fragment.repeatHeight - fragment.skipHeight - splitExtra) * scale
         }
+        // 非独占行表格不贴行顶，按表格可视原点计算单元格区域
+        const tableOriginY = tableElement
+          ? leftTop[1] + getTableTopOffset(tableElement, tablePosition)
+          : leftTop[1]
         const tdX = td.x! * scale + leftTop[0]
-        const tdY = td.y! * scale + leftTop[1] + fragmentOffsetY
+        const tdY = td.y! * scale + tableOriginY + fragmentOffsetY
         const tdWidth = td.width! * scale
         const tdHeight = td.height! * scale
         if (!(tdX < x && x < tdX + tdWidth && tdY < y && y < tdY + tdHeight)) {
@@ -1074,13 +1607,17 @@ export class Position {
             p =>
               p.columnIndex === undefined || clickColumnIndex === p.columnIndex
           )
+    const zoneRowList = this.draw.getOriginalRowList()
     for (let j = 0; j < lastLetterList.length; j++) {
       const {
         index,
         rowNo,
+        rowIndex,
         coordinate: { leftTop, leftBottom }
       } = lastLetterList[j]
-      if (y > leftTop[1] && y <= leftBottom[1]) {
+      // 段前间距等行偏移区域（行内容上方offsetY空白）归属当前行
+      const rowOffsetY = zoneRowList[rowIndex]?.offsetY || 0
+      if (y > leftTop[1] - rowOffsetY && y <= leftBottom[1]) {
         const headIndex = isMainActive
           ? positionList.findIndex(
               p => p.pageNo === positionNo && p.rowNo === rowNo
@@ -1088,12 +1625,28 @@ export class Position {
           : positionList.findIndex(p => p.rowNo === rowNo)
         const headElement = elementList[headIndex]
         const headPosition = positionList[headIndex]
-        // 是否在头部
+        // 是否在头部（点击行内容上方空白视为点击行首）
+        const isHitOffsetArea = y <= leftTop[1]
         const headStartX =
           headElement.listStyle === ListStyle.CHECKBOX
             ? this.draw.getMargins()[3]
             : headPosition.coordinate.leftTop[0]
-        if (x < headStartX) {
+        const nearestCaret =
+          headPosition.bidiLevel !== undefined
+            ? getNearestBidiCaret(
+                positionList.filter(
+                  position =>
+                    position.pageNo === headPosition.pageNo &&
+                    position.rowNo === rowNo
+                ),
+                x
+              )
+            : null
+        if (nearestCaret) {
+          curPositionIndex = nearestCaret.index
+          hitLineStartIndex = nearestCaret.hitLineStartIndex
+          bidiAffinity = nearestCaret.affinity
+        } else if (isHitOffsetArea || x < headStartX) {
           // 头部元素为空元素时无需选中
           if (~headIndex) {
             if (headPosition.value === ZERO) {
@@ -1217,6 +1770,7 @@ export class Position {
     }
     return {
       hitLineStartIndex,
+      bidiAffinity,
       index: curPositionIndex,
       isControl: !!elementList[curPositionIndex]?.controlId
     }
@@ -1253,16 +1807,24 @@ export class Position {
         const elementWidth = element.width! * scale
         const elementHeight = element.height! * scale
         if (
-          x >= imgFloatPositionX &&
-          x <= imgFloatPositionX + elementWidth &&
-          y >= imgFloatPositionY &&
-          y <= imgFloatPositionY + elementHeight
+          isPointInRotatedRect(
+            x,
+            y,
+            imgFloatPositionX,
+            imgFloatPositionY,
+            elementWidth,
+            elementHeight,
+            element.imgRotation || 0
+          )
         ) {
+          const isControlPlaceholder =
+            element.controlComponent === ControlComponent.PLACEHOLDER
           if (isTable) {
             return {
               index: index!,
               isDirectHit: true,
-              isImage: true,
+              isControl: isControlPlaceholder,
+              isImage: !isControlPlaceholder,
               isTable,
               trIndex,
               tdIndex,
@@ -1275,7 +1837,8 @@ export class Position {
           return {
             index: position.index,
             isDirectHit: true,
-            isImage: true
+            isControl: isControlPlaceholder,
+            isImage: !isControlPlaceholder
           }
         }
       }
@@ -1290,6 +1853,8 @@ export class Position {
     // 移动控件内光标
     if (
       positionResult.isControl &&
+      !positionResult.isFootnote &&
+      !positionResult.isTextBox &&
       this.draw.getMode() !== EditorMode.READONLY
     ) {
       const { index, isTable, trIndex, tdIndex, tdValueIndex } = positionResult
@@ -1316,6 +1881,12 @@ export class Position {
       isLabel,
       isDirectHit,
       isTable,
+      isFootnote,
+      footnoteId,
+      isTextBox,
+      isTextBoxObject,
+      isShape,
+      isShapeObject,
       trIndex,
       tdIndex,
       tdId,
@@ -1326,6 +1897,12 @@ export class Position {
     // 设置位置上下文
     this.setPositionContext({
       isTable: isTable || false,
+      isFootnote: isFootnote || false,
+      footnoteId,
+      isTextBox: isTextBox || false,
+      isTextBoxObject: isTextBoxObject || false,
+      isShape: isShape || false,
+      isShapeObject: isShapeObject || false,
       isCheckbox: isCheckbox || false,
       isRadio: isRadio || false,
       isControl: isControl || false,
@@ -1355,8 +1932,10 @@ export class Position {
     } = payload
     let x = rowElementRect.x
     let rowIncreaseWidth = 0
+    // 表格不参与环绕避让（非独占行表格不再是块元素，需显式排除）
     if (
       surroundElementList.length &&
+      rowElement.type !== ElementType.TABLE &&
       !getIsBlockElement(rowElement) &&
       !rowElement.control?.minWidth
     ) {
@@ -1364,12 +1943,19 @@ export class Position {
         const surroundElement = surroundElementList[s]
         const floatPosition = surroundElement.imgFloatPosition!
         if (floatPosition.pageNo !== pageNo) continue
+        const width = surroundElement.width! * scale
+        const height = surroundElement.height! * scale
+        const rotatedSize = getRotatedRectSize(
+          width,
+          height,
+          surroundElement.imgRotation || 0
+        )
         const surroundRect = {
           ...floatPosition,
-          x: floatPosition.x * scale,
-          y: floatPosition.y * scale,
-          width: surroundElement.width! * scale,
-          height: surroundElement.height! * scale
+          x: floatPosition.x * scale + (rotatedSize.width - width) / 2,
+          y: floatPosition.y * scale + (rotatedSize.height - height) / 2,
+          width: rotatedSize.width,
+          height: rotatedSize.height
         }
         if (isRectIntersect(rowElementRect, surroundRect)) {
           row.isSurround = true
@@ -1383,7 +1969,7 @@ export class Position {
           // 下个元素起始位置：浮动元素右坐标 - 元素宽度
           x = surroundRect.x + surroundRect.width
           // 检测宽度是否足够，不够则移动到下一行，并还原状态
-          if (row.width + rowElement.metrics.width > availableWidth) {
+          if (row.width + rowElementRect.width > availableWidth) {
             rowElement.left = 0
             row.width -= rowIncreaseWidth
             break

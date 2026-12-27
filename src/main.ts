@@ -1,7 +1,9 @@
 import './style.css'
 import prism from 'prismjs'
 import Editor, {
+  BackendType,
   BlockType,
+  CheckboxMarkType,
   Command,
   ControlState,
   ControlType,
@@ -13,16 +15,25 @@ import Editor, {
   IEditorData,
   IEditorResult,
   IElement,
+  ITabStop,
   KeyMap,
   ListStyle,
   ListType,
+  PageLayout,
   PageMode,
   PaperDirection,
   RowFlex,
+  TabStopLeader,
+  TabStopType,
   TextDecorationStyle,
+  TextDirection,
   TitleLevel,
+  SHAPE_CATALOG,
+  getShapePathData,
   splitText
 } from './editor'
+import type { IControlNumberFormat } from './editor/interface/Control'
+import type { ISetShapePropertiesOption } from './editor/interface/Shape'
 import { Dialog } from './components/dialog/Dialog'
 import request from './utils/request'
 import { queryParams } from './utils'
@@ -111,6 +122,7 @@ function initEditorInstance(
 ) {
   // 1. 初始化编辑器
   const container = document.querySelector<HTMLDivElement>('.editor')!
+  const backend = new URLSearchParams(window.location.search).get('backend')
   const instance = new Editor(
     container,
     {
@@ -129,7 +141,10 @@ function initEditorInstance(
     },
     {
       ...options,
-      maskMargin: [60, 0, 30, 0] // 菜单栏高度60，底部工具栏30为遮盖层
+      maskMargin: [60, 0, 30, 0], // 菜单栏高度60，底部工具栏30为遮盖层
+      ...(backend === BackendType.SVG || backend === BackendType.CANVAS
+        ? { backend }
+        : {})
     }
   )
   console.log('实例: ', instance)
@@ -408,6 +423,198 @@ function initEditorInstance(
     instance.command.executeRowMargin(Number(li.dataset.rowmargin!))
   }
 
+  const spacingDom = document.querySelector<HTMLDivElement>(
+    '.menu-item__spacing'
+  )!
+  const spacingIconDom = spacingDom.querySelector<HTMLElement>('i')!
+  const spacingOptionDom = spacingDom.querySelector<HTMLDivElement>('.options')!
+  const spacingBeforeInputDom =
+    spacingOptionDom.querySelector<HTMLInputElement>(
+      '[data-spacingbefore-input]'
+    )!
+  const spacingAfterInputDom = spacingOptionDom.querySelector<HTMLInputElement>(
+    '[data-spacingafter-input]'
+  )!
+  spacingIconDom.onclick = function () {
+    console.log('spacing')
+    const isVisible = spacingOptionDom.classList.toggle('visible')
+    if (isVisible) renderTabStopRows(latestTabStops)
+  }
+  spacingOptionDom.onclick = function (evt) {
+    evt.stopPropagation()
+  }
+  const changeSpacingBefore = (value: number) => {
+    const spacing = Math.max(0, Math.round(value) || 0)
+    spacingBeforeInputDom.value = `${spacing}`
+    instance.command.executeSpacingBefore(spacing)
+  }
+  const changeSpacingAfter = (value: number) => {
+    const spacing = Math.max(0, Math.round(value) || 0)
+    spacingAfterInputDom.value = `${spacing}`
+    instance.command.executeSpacingAfter(spacing)
+  }
+  spacingOptionDom.querySelector<HTMLButtonElement>(
+    '[data-spacingbefore-decrease]'
+  )!.onclick = () =>
+    changeSpacingBefore(Number(spacingBeforeInputDom.value) - 6)
+  spacingOptionDom.querySelector<HTMLButtonElement>(
+    '[data-spacingbefore-increase]'
+  )!.onclick = () =>
+    changeSpacingBefore(Number(spacingBeforeInputDom.value) + 6)
+  spacingOptionDom.querySelector<HTMLButtonElement>(
+    '[data-spacingafter-decrease]'
+  )!.onclick = () => changeSpacingAfter(Number(spacingAfterInputDom.value) - 6)
+  spacingOptionDom.querySelector<HTMLButtonElement>(
+    '[data-spacingafter-increase]'
+  )!.onclick = () => changeSpacingAfter(Number(spacingAfterInputDom.value) + 6)
+  spacingBeforeInputDom.onchange = () =>
+    changeSpacingBefore(Number(spacingBeforeInputDom.value))
+  spacingAfterInputDom.onchange = () =>
+    changeSpacingAfter(Number(spacingAfterInputDom.value))
+
+  // 段落缩进（与段落间距同弹窗维护）
+  const indentInputMap: Record<string, HTMLInputElement> = {}
+  const indentConfig = [
+    {
+      key: 'indentleft',
+      execute: (value: number) => instance.command.executeIndentLeft(value),
+      clampMin: 0
+    },
+    {
+      key: 'indentright',
+      execute: (value: number) => instance.command.executeIndentRight(value),
+      clampMin: 0
+    },
+    {
+      key: 'indentfirstline',
+      execute: (value: number) => instance.command.executeIndentFirstLine(value)
+    }
+  ]
+  indentConfig.forEach(({ key, execute, clampMin }) => {
+    const input = spacingOptionDom.querySelector<HTMLInputElement>(
+      `[data-${key}-input]`
+    )!
+    indentInputMap[key] = input
+    const change = (value: number) => {
+      let indent = Math.round(value) || 0
+      if (clampMin !== undefined) indent = Math.max(clampMin, indent)
+      input.value = `${indent}`
+      execute(indent)
+    }
+    spacingOptionDom.querySelector<HTMLButtonElement>(
+      `[data-${key}-decrease]`
+    )!.onclick = () => change(Number(input.value) - 16)
+    spacingOptionDom.querySelector<HTMLButtonElement>(
+      `[data-${key}-increase]`
+    )!.onclick = () => change(Number(input.value) + 16)
+    input.onchange = () => change(Number(input.value))
+  })
+
+  // 制表位（结构化行编辑：位置 + 前导符；右上清除、底部添加）
+  const tabStopRowsDom = spacingOptionDom.querySelector<HTMLDivElement>(
+    '[data-tabstops-rows]'
+  )!
+  let latestTabStops: ITabStop[] = []
+  const TABSTOP_TYPE_OPTIONS = [
+    { value: TabStopType.LEFT, label: '左对齐' },
+    { value: TabStopType.CENTER, label: '居中对齐' },
+    { value: TabStopType.RIGHT, label: '右对齐' }
+  ]
+  const TABSTOP_LEADER_OPTIONS = [
+    { value: '', label: '无' },
+    { value: 'dot', label: '点线' },
+    { value: 'hyphen', label: '横线' },
+    { value: 'underline', label: '下划线' }
+  ]
+  const TABSTOP_DELETE_ICON =
+    '<svg viewBox="0 0 1024 1024" width="12" height="12"><path fill="currentColor" d="M820.1 68.3H649V42.5c0-23.6-19.1-42.7-42.7-42.7H417.7c-23.6 0-42.7 19.1-42.7 42.7v25.8H203.9c-23.6 0-42.7 19.1-42.7 42.7v68.3c0 23.6 19.1 42.7 42.7 42.7h616.2c23.6 0 42.7-19.1 42.7-42.7V111c0-23.6-19.1-42.7-42.7-42.7zM853.9 264.7H170.1c-28.3 0-51.2 22.9-51.2 51.2v34.1c0 28.3 22.9 51.2 51.2 51.2h17.1v563.2c0 32.5 26.3 59.7 59.7 59.7h529.1c32.5 0 59.7-26.3 59.7-59.7V401.1h17.1c28.3 0 51.2-22.9 51.2-51.2v-34.1c0-28.3-22.9-51.2-51.2-51.2z"/></svg>'
+  function renderTabStopRows(stops: ITabStop[]) {
+    tabStopRowsDom.innerHTML = ''
+    stops.forEach(stop => {
+      const row = document.createElement('div')
+      row.className = 'tabstop-row'
+      const positionInput = document.createElement('input')
+      positionInput.type = 'number'
+      positionInput.min = '1'
+      positionInput.placeholder = '位置'
+      positionInput.className = 'tabstop-row__position'
+      positionInput.value = `${stop.position}`
+      const typeSelect = document.createElement('select')
+      typeSelect.className = 'tabstop-row__type'
+      TABSTOP_TYPE_OPTIONS.forEach(({ value, label }) => {
+        const option = document.createElement('option')
+        option.value = value
+        option.text = label
+        if ((stop.type || TabStopType.LEFT) === value) option.selected = true
+        typeSelect.appendChild(option)
+      })
+      const leaderSelect = document.createElement('select')
+      leaderSelect.className = 'tabstop-row__leader'
+      TABSTOP_LEADER_OPTIONS.forEach(({ value, label }) => {
+        const option = document.createElement('option')
+        option.value = value
+        option.text = label
+        if ((stop.leader || '') === value) option.selected = true
+        leaderSelect.appendChild(option)
+      })
+      const deleteButton = document.createElement('button')
+      deleteButton.type = 'button'
+      deleteButton.className = 'tabstop-row__delete'
+      deleteButton.title = '删除'
+      deleteButton.innerHTML = TABSTOP_DELETE_ICON
+      row.append(positionInput, typeSelect, leaderSelect, deleteButton)
+      tabStopRowsDom.appendChild(row)
+    })
+  }
+  const collectTabStops = (): ITabStop[] => {
+    const stops: ITabStop[] = []
+    tabStopRowsDom.querySelectorAll('.tabstop-row').forEach(row => {
+      const position = Number(
+        row.querySelector<HTMLInputElement>('.tabstop-row__position')!.value
+      )
+      if (!(position > 0)) return
+      const type = (<HTMLSelectElement>row.querySelector('.tabstop-row__type')!)
+        .value as TabStopType
+      const leader = (<HTMLSelectElement>(
+        row.querySelector('.tabstop-row__leader')!
+      )).value as TabStopLeader
+      stops.push({
+        position: Math.round(position),
+        type,
+        ...(leader ? { leader } : {})
+      })
+    })
+    return stops.sort((a, b) => a.position - b.position)
+  }
+  const applyTabStops = () => {
+    instance.command.executeSetTabStops(collectTabStops())
+  }
+  tabStopRowsDom.addEventListener('change', applyTabStops)
+  tabStopRowsDom.addEventListener('click', evt => {
+    const deleteButton = (evt.target as HTMLElement).closest(
+      '.tabstop-row__delete'
+    )
+    if (!deleteButton) return
+    deleteButton.closest('.tabstop-row')!.remove()
+    applyTabStops()
+  })
+  spacingOptionDom
+    .querySelector<HTMLButtonElement>('[data-tabstops-clear]')!
+    .addEventListener('click', () => {
+      renderTabStopRows([])
+      instance.command.executeSetTabStops([])
+    })
+  spacingOptionDom
+    .querySelector<HTMLButtonElement>('[data-tabstops-add]')!
+    .addEventListener('click', () => {
+      const stops = collectTabStops()
+      const lastPosition = stops.length ? stops[stops.length - 1].position : 0
+      renderTabStopRows([
+        ...stops,
+        { position: lastPosition + 64, type: TabStopType.LEFT }
+      ])
+    })
+
   const listDom = document.querySelector<HTMLDivElement>('.menu-item__list')!
   listDom.title = `列表(${isApple ? '⌘' : 'Ctrl'}+Shift+U)`
   const listOptionDom = listDom.querySelector<HTMLDivElement>('.options')!
@@ -523,6 +730,288 @@ function initEditorInstance(
         imageFileDom.value = ''
       }
     }
+  }
+
+  const shapeDom = document.querySelector<HTMLDivElement>('.menu-item__shape')!
+  const shapePanelDom = shapeDom.querySelector<HTMLDivElement>('.shape-panel')!
+  const shapeCatalogDom =
+    shapeDom.querySelector<HTMLDivElement>('.shape-catalog')!
+  const shapeFormatDom =
+    shapeDom.querySelector<HTMLDivElement>('.shape-format')!
+  let activeShapeElement: IElement | null = null
+  shapeDom.onclick = evt => {
+    if ((evt.target as HTMLElement).closest('.shape-panel')) return
+    const element = instance.command.getRangeContext()?.startElement
+    updateShapeFormat(element?.type === ElementType.SHAPE ? element : null)
+    shapePanelDom.classList.toggle('visible')
+  }
+  const appendShapeGroup = (
+    groupName: string,
+    items: { type: string; name: string; isLine?: boolean }[]
+  ) => {
+    const section = document.createElement('section')
+    const title = document.createElement('div')
+    title.className = 'shape-group__title'
+    title.textContent = groupName
+    const list = document.createElement('div')
+    list.className = 'shape-group__list'
+    items.forEach(item => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'shape-catalog__item'
+      button.title = item.name
+      button.setAttribute('aria-label', item.name)
+      if (item.isLine) button.dataset.line = 'true'
+      const path = getShapePathData(item.type, 10, 10, 80, 60)
+      button.innerHTML = `<svg viewBox="0 0 100 80"><path d="${path}"></path></svg>`
+      const name = document.createElement('span')
+      name.textContent = item.name
+      button.append(name)
+      button.onclick = evt => {
+        evt.stopPropagation()
+        if (instance.command.executeStartShape(item.type)) {
+          shapeDom.classList.add('active')
+          shapePanelDom.classList.remove('visible')
+        }
+      }
+      list.append(button)
+    })
+    section.append(title, list)
+    shapeCatalogDom.append(section)
+  }
+  SHAPE_CATALOG.forEach(group => {
+    const groupName = instance.command.executeTranslate(
+      `shape.category.${group.category}`
+    )
+    const items = group.children.map(item => ({
+      type: item.type,
+      name: instance.command.executeTranslate(`shape.type.${item.type}`),
+      isLine: group.category === 'line'
+    }))
+    appendShapeGroup(groupName, items)
+  })
+  const updateShapeFormat = (element: IElement | null) => {
+    activeShapeElement = element
+    shapeFormatDom.classList.toggle('visible', !!element)
+  }
+  const openShapeDialog = (element: IElement | null, command: Command) => {
+    const shape = element?.shape
+    const id = element?.id
+    if (!element || !shape || !id) return
+    const toTransparency = (value?: number) =>
+      String(Math.round((1 - (value ?? 1)) * 100))
+    const strokeMode =
+      shape.strokeWidth === 0
+        ? 'none'
+        : shape.dashArray?.length
+          ? shape.dashArray.join(',') === '2,2'
+            ? 'dot'
+            : 'dash'
+          : 'solid'
+    new Dialog({
+      title: '形状属性',
+      className: 'shape-dialog',
+      data: [
+        {
+          type: 'select',
+          label: '填充方式',
+          name: 'fillMode',
+          value: shape.fillColor === 'transparent' ? 'none' : 'solid',
+          options: [
+            { label: '纯色', value: 'solid' },
+            { label: '无填充', value: 'none' }
+          ]
+        },
+        {
+          type: 'select',
+          label: '边框线型',
+          name: 'strokeMode',
+          value: strokeMode,
+          options: [
+            { label: '实线', value: 'solid' },
+            { label: '长虚线', value: 'dash' },
+            { label: '点线', value: 'dot' },
+            { label: '无边框', value: 'none' }
+          ]
+        },
+        {
+          type: 'color',
+          label: '填充颜色',
+          name: 'fillColor',
+          value:
+            !shape.fillColor || shape.fillColor === 'transparent'
+              ? '#dbeafe'
+              : shape.fillColor
+        },
+        {
+          type: 'color',
+          label: '边框颜色',
+          name: 'strokeColor',
+          value: shape.strokeColor || '#2b6cb0'
+        },
+        {
+          type: 'number',
+          label: '填充透明度（%）',
+          name: 'fillOpacity',
+          value: toTransparency(shape.fillOpacity),
+          min: 0,
+          max: 100
+        },
+        {
+          type: 'number',
+          label: '边框透明度（%）',
+          name: 'strokeOpacity',
+          value: toTransparency(shape.strokeOpacity),
+          min: 0,
+          max: 100
+        },
+        {
+          type: 'number',
+          label: '线条粗细（px）',
+          name: 'strokeWidth',
+          value: String(shape.strokeWidth ?? 2),
+          min: 0,
+          step: 1
+        },
+        {
+          type: 'number',
+          label: '整体透明度（%）',
+          name: 'opacity',
+          value: toTransparency(shape.opacity),
+          min: 0,
+          max: 100
+        },
+        {
+          type: 'number',
+          label: '宽度（px）',
+          name: 'width',
+          value: String(element.width || 0),
+          min: 2
+        },
+        {
+          type: 'number',
+          label: '高度（px）',
+          name: 'height',
+          value: String(element.height || 0),
+          min: 2
+        },
+        {
+          type: 'number',
+          label: '水平位置（px）',
+          name: 'x',
+          value: String(shape.x ?? 0)
+        },
+        {
+          type: 'number',
+          label: '垂直位置（px）',
+          name: 'y',
+          value: String(shape.y ?? 0)
+        },
+        {
+          type: 'number',
+          label: '旋转角度（°）',
+          name: 'rotation',
+          value: String(shape.rotation ?? 0),
+          step: 15
+        },
+        {
+          type: 'number',
+          label: '文字字号（px）',
+          name: 'fontSize',
+          value: String(shape.fontSize ?? 16),
+          min: 6
+        },
+        {
+          type: 'textarea',
+          label: '文字内容',
+          name: 'text',
+          value: shape.text || '',
+          height: 56
+        },
+        {
+          type: 'color',
+          label: '文字颜色',
+          name: 'textColor',
+          value: shape.textColor || '#1f2937'
+        }
+      ],
+      onConfirm: payload => {
+        const values = Object.fromEntries(
+          payload.map(item => [item.name, item.value])
+        )
+        const numberFields = [
+          'fillOpacity',
+          'strokeOpacity',
+          'strokeWidth',
+          'opacity',
+          'width',
+          'height',
+          'x',
+          'y',
+          'rotation',
+          'fontSize'
+        ]
+        if (
+          numberFields.some(
+            name =>
+              !values[name].trim() || !Number.isFinite(Number(values[name]))
+          )
+        ) {
+          return
+        }
+        const next: ISetShapePropertiesOption = {
+          id,
+          fillColor:
+            values.fillMode === 'none' ? 'transparent' : values.fillColor,
+          fillOpacity: 1 - Number(values.fillOpacity) / 100,
+          strokeColor: values.strokeColor,
+          strokeWidth:
+            values.strokeMode === 'none' ? 0 : Number(values.strokeWidth),
+          strokeOpacity: 1 - Number(values.strokeOpacity) / 100,
+          dashArray:
+            values.strokeMode === 'dash'
+              ? [6, 3]
+              : values.strokeMode === 'dot'
+                ? [2, 2]
+                : [],
+          opacity: 1 - Number(values.opacity) / 100,
+          width: Number(values.width),
+          height: Number(values.height),
+          x: Number(values.x),
+          y: Number(values.y),
+          rotation: Number(values.rotation),
+          text: values.text,
+          textColor: values.textColor,
+          fontSize: Number(values.fontSize)
+        }
+        command.executeSetShapeProperties(next)
+        shapePanelDom.classList.remove('visible')
+        updateShapeFormat(null)
+      }
+    })
+  }
+  shapeFormatDom
+    .querySelectorAll<HTMLButtonElement>('[data-shape-flip]')
+    .forEach(button => {
+      button.onclick = () => {
+        const shape = activeShapeElement?.shape
+        const id = activeShapeElement?.id
+        if (!shape || !id) return
+        const isHorizontal = button.dataset.shapeFlip === 'horizontal'
+        const key = isHorizontal ? 'flipHorizontal' : 'flipVertical'
+        instance.command.executeSetShapeProperties({
+          id,
+          [key]: !shape[key]
+        })
+      }
+    })
+  shapeFormatDom.querySelector<HTMLButtonElement>(
+    '[data-shape-delete]'
+  )!.onclick = () => {
+    instance.command.executeDeleteShape()
+    shapePanelDom.classList.remove('visible')
+    shapeDom.classList.remove('active')
+    updateShapeFormat(null)
   }
 
   const hyperlinkDom = document.querySelector<HTMLDivElement>(
@@ -708,12 +1197,12 @@ function initEditorInstance(
     '.menu-item__codeblock'
   )!
   codeblockDom.onclick = function () {
-    console.log('codeblock')
     new Dialog({
       title: '代码块',
       data: [
         {
           type: 'textarea',
+          label: '代码',
           name: 'codeblock',
           placeholder: '请输入代码',
           width: 500,
@@ -746,10 +1235,14 @@ function initEditorInstance(
             elementList.push(element)
           }
         }
-        elementList.unshift({
-          value: '\n'
+        // 保留原有语法高亮渲染，外层通过区域添加背景
+        instance.command.executeInsertArea({
+          area: {
+            backgroundColor: '#f5f5f5'
+          },
+          value: elementList,
+          range: instance.command.getRange()
         })
-        instance.command.executeInsertElementList(elementList)
       }
     })
   }
@@ -874,12 +1367,32 @@ function initEditorInstance(
               required: true,
               height: 100,
               placeholder: `请输入值集JSON，例：\n[{\n"value":"有",\n"code":"98175"\n}]`
+            },
+            {
+              type: 'select',
+              label: '样式',
+              name: 'markType',
+              value: CheckboxMarkType.CHECK,
+              required: true,
+              options: [
+                {
+                  label: '对勾',
+                  value: CheckboxMarkType.CHECK
+                },
+                {
+                  label: '叉',
+                  value: CheckboxMarkType.CROSS
+                }
+              ]
             }
           ],
           onConfirm: payload => {
             const valueSets = payload.find(p => p.name === 'valueSets')?.value
             if (!valueSets) return
             const code = payload.find(p => p.name === 'code')?.value
+            const markType = <CheckboxMarkType>(
+              payload.find(p => p.name === 'markType')?.value
+            )
             instance.command.executeInsertControl({
               type: ElementType.CONTROL,
               value: '',
@@ -887,7 +1400,8 @@ function initEditorInstance(
                 type,
                 code,
                 value: null,
-                valueSets: JSON.parse(valueSets)
+                valueSets: JSON.parse(valueSets),
+                markType
               }
             })
           }
@@ -950,16 +1464,20 @@ function initEditorInstance(
               type: 'select',
               label: '日期格式',
               name: 'dateFormat',
-              value: 'yyyy-MM-dd hh:mm:ss',
+              value: 'yyyy-MM-dd HH:mm:ss',
               required: true,
               options: [
                 {
-                  label: 'yyyy-MM-dd hh:mm:ss',
-                  value: 'yyyy-MM-dd hh:mm:ss'
+                  label: 'yyyy-MM-dd HH:mm:ss',
+                  value: 'yyyy-MM-dd HH:mm:ss'
                 },
                 {
                   label: 'yyyy-MM-dd',
                   value: 'yyyy-MM-dd'
+                },
+                {
+                  label: 'yyyy年MM月dd日 HH时mm分ss秒',
+                  value: 'yyyy年MM月dd日 HH时mm分ss秒'
                 }
               ]
             }
@@ -1007,6 +1525,36 @@ function initEditorInstance(
               label: '默认值',
               name: 'value',
               placeholder: '请输入默认值'
+            },
+            {
+              type: 'select',
+              label: '千分位',
+              name: 'thousandsSeparator',
+              value: '',
+              options: [
+                { label: '不启用', value: '' },
+                { label: '逗号 ,', value: ',' },
+                { label: '点号 .', value: '.' },
+                { label: '空格', value: ' ' }
+              ]
+            },
+            {
+              type: 'number',
+              label: '小数位数',
+              name: 'decimalPlaces',
+              min: 0,
+              max: 10,
+              placeholder: '不填则不固定'
+            },
+            {
+              type: 'select',
+              label: '小数符号',
+              name: 'decimalSeparator',
+              value: '.',
+              options: [
+                { label: '点号 .', value: '.' },
+                { label: '逗号 ,', value: ',' }
+              ]
             }
           ],
           onConfirm: payload => {
@@ -1015,6 +1563,22 @@ function initEditorInstance(
             )?.value
             if (!placeholder) return
             const value = payload.find(p => p.name === 'value')?.value || ''
+            const thousandsSeparator = payload.find(
+              p => p.name === 'thousandsSeparator'
+            )?.value
+            const decimalPlaces = payload.find(
+              p => p.name === 'decimalPlaces'
+            )?.value
+            const decimalSeparator = payload.find(
+              p => p.name === 'decimalSeparator'
+            )?.value
+            const format: IControlNumberFormat = {
+              ...(thousandsSeparator ? { thousandsSeparator } : {}),
+              ...(decimalPlaces
+                ? { decimalPlaces: Number(decimalPlaces) }
+                : {}),
+              ...(decimalSeparator !== '.' ? { decimalSeparator } : {})
+            }
             instance.command.executeInsertControl({
               type: ElementType.CONTROL,
               value: '',
@@ -1027,7 +1591,10 @@ function initEditorInstance(
                       }
                     ]
                   : null,
-                placeholder
+                placeholder,
+                ...(Object.keys(format).length
+                  ? { numberExclusiveOptions: { format } }
+                  : {})
               }
             })
           }
@@ -1417,8 +1984,13 @@ function initEditorInstance(
     pageModeOptionsDom.classList.toggle('visible')
   }
   pageModeOptionsDom.onclick = function (evt) {
-    const li = evt.target as HTMLLIElement
-    instance.command.executePageMode(<PageMode>li.dataset.pageMode!)
+    const li = (evt.target as HTMLElement).closest<HTMLLIElement>('li')
+    if (!li) return
+    if (li.dataset.pageMode) {
+      instance.command.executePageMode(<PageMode>li.dataset.pageMode)
+    } else if (li.dataset.pageLayout) {
+      instance.command.executePageLayout(<PageLayout>li.dataset.pageLayout)
+    }
   }
 
   document.querySelector<HTMLDivElement>('.page-scale-percentage')!.onclick =
@@ -1613,6 +2185,65 @@ function initEditorInstance(
   rulerToggleDom.onclick = function () {
     instance.command.executeToggleRuler()
   }
+
+  // 渲染后端切换
+  const backendSwitchDom =
+    document.querySelector<HTMLDivElement>('.backend-switch')!
+  const backendOptionDom = backendSwitchDom.querySelector('.options')!
+  const backendOptionList =
+    backendSwitchDom.querySelectorAll<HTMLLIElement>('[data-backend]')
+  const updateBackendOption = () => {
+    const backend = instance.command.getOptions().backend
+    backendSwitchDom.title = `渲染后端：${backend === BackendType.SVG ? 'SVG' : 'Canvas'}`
+    backendOptionList.forEach(option => {
+      option.classList.toggle('active', option.dataset.backend === backend)
+    })
+  }
+  updateBackendOption()
+  backendSwitchDom.querySelector('i')!.onclick = () => {
+    backendOptionDom.classList.toggle('visible')
+  }
+  backendOptionList.forEach(option => {
+    option.onclick = () => {
+      instance.command.executeSetBackend(option.dataset.backend as BackendType)
+      updateBackendOption()
+      backendOptionDom.classList.remove('visible')
+    }
+  })
+
+  // 文字方向
+  const textDirectionDom =
+    document.querySelector<HTMLDivElement>('.text-direction')!
+  const textDirectionOptionDom =
+    textDirectionDom.querySelector<HTMLDivElement>('.options')!
+  const textDirectionOptionList =
+    textDirectionDom.querySelectorAll<HTMLLIElement>('[data-text-direction]')
+  let previousTextDirection: TextDirection | null = null
+  const updateTextDirectionOption = (direction: TextDirection) => {
+    // 光标在同方向文本内移动时不重复写 DOM
+    if (previousTextDirection === direction) return
+    previousTextDirection = direction
+    textDirectionDom.dataset.direction =
+      direction === TextDirection.RTL ? TextDirection.RTL : TextDirection.LTR
+    textDirectionOptionList.forEach(option => {
+      option.classList.toggle(
+        'active',
+        option.dataset.textDirection === direction
+      )
+    })
+  }
+  updateTextDirectionOption(instance.command.getDirection())
+  textDirectionDom.querySelector('i')!.onclick = () => {
+    textDirectionOptionDom.classList.toggle('visible')
+  }
+  textDirectionOptionList.forEach(option => {
+    option.onclick = () => {
+      const direction = option.dataset.textDirection as TextDirection
+      instance.command.executeDirection(direction)
+      updateTextDirectionOption(direction)
+      textDirectionOptionDom.classList.remove('visible')
+    }
+  })
 
   // 全屏
   const fullscreenDom = document.querySelector<HTMLDivElement>('.fullscreen')!
@@ -2014,6 +2645,9 @@ function initEditorInstance(
       leftDom.classList.add('active')
     }
 
+    // 文字方向
+    updateTextDirectionOption(payload.direction)
+
     // 行间距
     rowOptionDom
       .querySelectorAll<HTMLLIElement>('li')
@@ -2022,6 +2656,34 @@ function initEditorInstance(
       `[data-rowmargin='${payload.rowMargin}']`
     )!
     curRowMarginDom.classList.add('active')
+
+    // 段落间距
+    if (document.activeElement !== spacingBeforeInputDom) {
+      spacingBeforeInputDom.value = `${payload.spacingBefore ?? 0}`
+    }
+    if (document.activeElement !== spacingAfterInputDom) {
+      spacingAfterInputDom.value = `${payload.spacingAfter ?? 0}`
+    }
+
+    // 段落缩进
+    const reflectIndent = (key: string, value: number) => {
+      const input = indentInputMap[key]
+      if (input && document.activeElement !== input) {
+        input.value = `${value}`
+      }
+    }
+    reflectIndent('indentleft', payload.indentLeft ?? 0)
+    reflectIndent('indentright', payload.indentRight ?? 0)
+    reflectIndent('indentfirstline', payload.indentFirstLine ?? 0)
+
+    // 制表位（弹窗打开且未在编辑行时刷新行，避免编辑中被回显打断）
+    latestTabStops = payload.tabStops || []
+    if (
+      spacingOptionDom.classList.contains('visible') &&
+      !tabStopRowsDom.contains(document.activeElement)
+    ) {
+      renderTabStopRows(latestTabStops)
+    }
 
     // 功能
     payload.undo
@@ -2141,14 +2803,16 @@ function initEditorInstance(
     })
   }
 
-  instance.listener.pageModeChange = function (payload) {
-    const activeMode = pageModeOptionsDom.querySelector<HTMLLIElement>(
-      `[data-page-mode='${payload}']`
-    )!
-    pageModeOptionsDom
-      .querySelectorAll('li')
-      .forEach(li => li.classList.remove('active'))
-    activeMode.classList.add('active')
+  const updatePageViewOption = (attribute: string, payload: string) => {
+    pageModeOptionsDom.querySelectorAll(`[${attribute}]`).forEach(li => {
+      li.classList.toggle('active', li.getAttribute(attribute) === payload)
+    })
+  }
+  instance.listener.pageModeChange = payload => {
+    updatePageViewOption('data-page-mode', payload)
+  }
+  instance.listener.pageLayoutChange = payload => {
+    updatePageViewOption('data-page-layout', payload)
   }
 
   const handleContentChange = async function () {
@@ -2186,6 +2850,78 @@ function initEditorInstance(
     instance.macro.importMacros(saved)
   }
   instance.register.contextMenuList([
+    {
+      name: '添加脚注',
+      when: payload => {
+        return (
+          !payload.isReadonly &&
+          payload.editorTextFocus &&
+          payload.zone === EditorZone.MAIN &&
+          !payload.isInTable &&
+          !payload.isInTextBox
+        )
+      },
+      callback: (command: Command) => {
+        new Dialog({
+          title: '添加脚注',
+          data: [
+            {
+              type: 'textarea',
+              label: '内容',
+              name: 'value',
+              height: 100,
+              required: true,
+              placeholder: '请输入脚注内容'
+            }
+          ],
+          onConfirm: payload => {
+            const value = payload.find(p => p.name === 'value')?.value
+            if (!value) return
+            command.executeInsertFootnote({
+              value: splitText(value).map(n => ({ value: n }))
+            })
+          }
+        })
+      }
+    },
+    {
+      name: '插入文本框',
+      when: payload => {
+        return (
+          !payload.isReadonly &&
+          payload.editorTextFocus &&
+          payload.zone === EditorZone.MAIN &&
+          !payload.isInTable &&
+          !payload.isInTextBox
+        )
+      },
+      callback: (command: Command) => {
+        command.executeInsertTextBox()
+      }
+    },
+    {
+      name: '删除文本框',
+      when: payload => !payload.isReadonly && payload.isInTextBox,
+      callback: (command: Command) => {
+        command.executeDeleteTextBox()
+      }
+    },
+    {
+      name: '设置属性',
+      when: payload =>
+        !payload.isReadonly && payload.startElement?.type === ElementType.SHAPE,
+      callback: (command: Command, context) => {
+        openShapeDialog(context.startElement, command)
+      }
+    },
+    {
+      name: '删除形状',
+      when: payload =>
+        !payload.isReadonly && payload.startElement?.type === ElementType.SHAPE,
+      callback: (command: Command) => {
+        command.executeDeleteShape()
+      }
+    },
     {
       name: '批注',
       when: payload => {

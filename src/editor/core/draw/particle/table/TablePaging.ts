@@ -6,6 +6,7 @@ import { IElement, ITableRowFragment } from '../../../../interface/Element'
 import { IPositionContext } from '../../../../interface/Position'
 import { IRow } from '../../../../interface/Row'
 import { ITd } from '../../../../interface/table/Td'
+import { getIsEmbedTable } from '../../../../utils/element'
 import { Draw } from '../../Draw'
 import { TableParticle } from './TableParticle'
 
@@ -42,7 +43,19 @@ export class TablePaging {
     let hasSplitTable = false
     for (let i = 0; i < rowList.length; i++) {
       const row = rowList[i]
-      const element = row.elementList[0]
+      // 行内表格元素：独占行表格为行内唯一元素，非独占行表格可与文字同行。
+      // 一行内存在多个表格时无法按片段拆分，按普通行透传
+      const tableIndex = row.elementList.findIndex(
+        element => element.type === ElementType.TABLE
+      )
+      const isMultiTable =
+        ~tableIndex &&
+        row.elementList.findIndex(
+          (element, index) =>
+            index > tableIndex && element.type === ElementType.TABLE
+        ) !== -1
+      const element =
+        ~tableIndex && !isMultiTable ? row.elementList[tableIndex] : undefined
       const trList = element?.trList
       // 上一行是分页符则当前行另起新页
       const isPrePageBreak = !!rowList[i - 1]?.isPageBreak
@@ -93,17 +106,43 @@ export class TablePaging {
           (element.area?.hide && !this.draw.isAreaHideDisabled()) ||
           this.draw.getTraceParticle().isTraceHidden(element)) &&
         !this.draw.isDesignMode()
-      const isTableRow =
-        row.elementList.length === 1 &&
-        element?.type === ElementType.TABLE &&
-        !!trList?.length &&
-        !isHiddenTable
-      if (!isTableRow) {
+      if (!element || !trList?.length || isHiddenTable) {
         passThrough()
         continue
       }
       const rowMargin = this.draw.getElementRowMargin(element)
       const rowMarginHeight = rowMargin * 2
+      // 非独占行表格：片段行需携带表格前后的同行文字
+      const isEmbed = getIsEmbedTable(element)
+      const rowElement = row.elementList[tableIndex]
+      // 表格可视顶部相对行顶的偏移。非独占行表格拆分后同行文字统一顶端对齐，
+      // 否则居中/底端对齐会把片段行撑成整表高度
+      const tableTopOffset = isEmbed ? rowMargin : 0
+      // 同行文字的上伸与底部（相对行顶）
+      let textBottom = 0
+      let textAscent = 0
+      if (isEmbed) {
+        let textDescent = 0
+        for (const elementItem of row.elementList) {
+          if (elementItem === rowElement) continue
+          const { boundingBoxAscent, boundingBoxDescent } = elementItem.metrics
+          if (boundingBoxAscent > textAscent) textAscent = boundingBoxAscent
+          if (boundingBoxDescent > textDescent) textDescent = boundingBoxDescent
+        }
+        textBottom = rowMargin + textAscent + textDescent
+      }
+      // 非独占行表格片段行高：表格可视偏移 + 片段高度，与同行文字取较大值
+      const getEmbedFragmentHeight = (fragHeight: number, hasText: boolean) =>
+        Math.max(hasText ? textBottom : 0, tableTopOffset + fragHeight) +
+        rowMargin
+      // 片段上下预留高度（表格可视偏移、行间距、首片段段前偏移、续页回显表头）
+      const getEmbedReservedHeight = (
+        isFirstFragment: boolean,
+        repeatHeightValue: number
+      ) =>
+        rowMargin +
+        tableTopOffset +
+        (isFirstFragment ? row.offsetY || 0 : repeatHeightValue * scale)
       // 行高前缀和（未缩放）：拆分循环内直接取行起点，避免重复累计
       const trHeightPrefix: number[] = [0]
       for (let r = 0; r < trList!.length; r++) {
@@ -205,10 +244,20 @@ export class TablePaging {
         }
         advanceFragSlot()
       } else if (
-        fragPageHeight + trList![0].height! * scale + rowMarginHeight >
-        curPageLimit
+        isEmbed
+          ? fragPageHeight +
+              (row.offsetY || 0) +
+              getEmbedFragmentHeight(
+                trList[0].height! * scale,
+                tableIndex > 0
+              ) >
+            curPageLimit
+          : fragPageHeight + trList![0].height! * scale + rowMarginHeight >
+            curPageLimit
       ) {
-        const firstTrAvailable = curPageLimit - fragPageHeight - rowMarginHeight
+        const firstTrAvailable = isEmbed
+          ? curPageLimit - fragPageHeight - getEmbedReservedHeight(true, 0)
+          : curPageLimit - fragPageHeight - rowMarginHeight
         const { fit, hasRemaining, consumedHeight } = canSplitMidRow(0)
           ? getSplitFitInfo(0, firstTrAvailable / scale, 0)
           : { fit: 0, hasRemaining: false, consumedHeight: 0 }
@@ -227,13 +276,23 @@ export class TablePaging {
             endSplitHeight = firstTrAvailable / scale
           }
         }
-        if (endSplitHeight <= 0) {
+        // 非独占行表格：同行文字本身放不下时（文字决定行高）同样移至下一槽位
+        const isEmbedTextOverflow =
+          isEmbed &&
+          fragPageHeight +
+            (row.offsetY || 0) +
+            getEmbedFragmentHeight(endSplitHeight * scale, tableIndex > 0) >
+            curPageLimit
+        if (endSplitHeight <= 0 || isEmbedTextOverflow) {
           advanceFragSlot()
         }
       }
       // 整表未超出当前页时不拆分
       const tableHeight = element.height! * scale
-      if (fragPageHeight + rowMarginHeight + tableHeight <= curPageLimit) {
+      const isWholeFit = isEmbed
+        ? fragPageHeight + (row.offsetY || 0) + row.height <= curPageLimit
+        : fragPageHeight + rowMarginHeight + tableHeight <= curPageLimit
+      if (isWholeFit) {
         passThrough()
         continue
       }
@@ -290,8 +349,10 @@ export class TablePaging {
             }
           }
         }
-        const reserved =
-          rowMarginHeight + (isFirstFragment ? 0 : repeatHeight * scale)
+        // 预留高度：行间距、续页回显表头（非独占行表格另计表格可视偏移与首片段段前偏移）
+        const reserved = isEmbed
+          ? getEmbedReservedHeight(isFirstFragment, repeatHeight)
+          : rowMarginHeight + (isFirstFragment ? 0 : repeatHeight * scale)
         // 本页可用于表格内容的高度
         const availableTotal = curPageLimit - cutPageHeight - reserved
         // 可用高度不足一行内容（极端页高/页边距）：
@@ -420,12 +481,28 @@ export class TablePaging {
       }
       hasSplitTable = true
       // 发射片段行（首片段外的每个片段各占一个槽位）
-      const rowElement = row.elementList[0]
+      // 非独占行表格：首片段携带表格前文字，末片段携带表格后文字
+      const prefixElementList = isEmbed
+        ? row.elementList.slice(0, tableIndex)
+        : []
+      const suffixElementList = isEmbed
+        ? row.elementList.slice(tableIndex + 1)
+        : []
+      // 前缀宽度：续片段以此作为横向偏移，表格位置与首片段保持一致
+      const prefixWidth = prefixElementList.reduce(
+        (width, elementItem) =>
+          width +
+          (elementItem.left || 0) +
+          (elementItem.translateX || 0) * scale +
+          elementItem.metrics.width,
+        0
+      )
       let skipHeight = 0
       let skipIndex = 0
       for (let f = 0; f < fragments.length; f++) {
         const fragment = fragments[f]
         const isFirstFragment = f === 0
+        const isLastFragment = f === fragments.length - 1
         const fragRepeatTrIndexes =
           !isFirstFragment && repeatTrIndexes.length
             ? repeatTrIndexes
@@ -437,24 +514,47 @@ export class TablePaging {
           fragment
         )
         const fragHeight = (contentHeight + fragRepeatHeight) * scale
+        const hasText = !!(
+          (isFirstFragment && prefixElementList.length) ||
+          (isLastFragment && suffixElementList.length)
+        )
         newRowList.push({
           ...row,
-          height: fragHeight + rowMargin,
+          height: isEmbed
+            ? getEmbedFragmentHeight(fragHeight, hasText)
+            : fragHeight + rowMargin,
+          // 非独占行表格：片段行基线与表格度量按顶端对齐重算
+          ...(isEmbed ? { ascent: rowMargin + textAscent } : {}),
           offsetY: isFirstFragment ? row.offsetY : 0,
           // 列表标记仅在首片段绘制
           isList: isFirstFragment ? row.isList : false,
           // 分栏布局下片段落位到对应栏
           ...(isColumnEnabled ? { columnIndex: fragment.columnIndex } : {}),
+          // 续片段从表格元素起始，前缀宽度转为横向偏移
+          ...(!isFirstFragment
+            ? {
+                startIndex: row.startIndex + tableIndex,
+                offsetX: (row.offsetX || 0) + prefixWidth,
+                width: row.width - prefixWidth
+              }
+            : {}),
           elementList: [
+            ...(isFirstFragment ? prefixElementList : []),
             {
               ...rowElement,
               metrics: {
                 width: rowElement.metrics.width,
                 height: fragHeight,
-                boundingBoxAscent: rowElement.metrics.boundingBoxAscent,
-                boundingBoxDescent: fragHeight
+                // 非独占行表格：顶部为同行文字上伸，底部为顶部加片段高度
+                boundingBoxAscent: isEmbed
+                  ? textAscent
+                  : rowElement.metrics.boundingBoxAscent,
+                boundingBoxDescent: isEmbed
+                  ? textAscent + fragHeight
+                  : fragHeight
               }
-            }
+            },
+            ...(isLastFragment ? suffixElementList : [])
           ],
           tableFragment: {
             startTrIndex: fragment.startTrIndex,

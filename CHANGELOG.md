@@ -1,3 +1,174 @@
+# [1.5.0](https://github.com/Hufe921/canvas-editor/compare/v1.4.0...v1.5.0) (2026-12-27)
+
+
+### Bug Fixes
+
+* import rows of nested tables only once from html #1543 ([2f572d4](https://github.com/Hufe921/canvas-editor/commit/2f572d4d6d87eb81136e8c5b1225c9038ae5c39b)), closes [#1543](https://github.com/Hufe921/canvas-editor/issues/1543)
+* locate and replace the right text after an emoji #1541 ([c4d31eb](https://github.com/Hufe921/canvas-editor/commit/c4d31eb146120d928ebdddd6894ef8d2bbeb4245)), closes [#1541](https://github.com/Hufe921/canvas-editor/issues/1541)
+* restore the original text when undoing trace edits #1542 ([85898c4](https://github.com/Hufe921/canvas-editor/commit/85898c420afc803efca903355bbb8c4ec17767f8)), closes [#1542](https://github.com/Hufe921/canvas-editor/issues/1542)
+
+
+### Chores
+
+* bump the dev-dependencies group with 6 updates #1544 ([29a2da2](https://github.com/Hufe921/canvas-editor/commit/29a2da2974377c5fa68173d417eb3d45f65f0a98)), closes [#1544](https://github.com/Hufe921/canvas-editor/issues/1544)
+
+
+### Features
+
+* allow inserting images without size #1537 ([b6c7b5e](https://github.com/Hufe921/canvas-editor/commit/b6c7b5e146f8af207c8eeeb639fbceb8de8aae1a)), closes [#1537](https://github.com/Hufe921/canvas-editor/issues/1537)
+* export iframe blocks natively via HTML-in-Canvas #1540 ([e41e76c](https://github.com/Hufe921/canvas-editor/commit/e41e76c41ab250648870daa30767375bb0727f7f)), closes [#1540](https://github.com/Hufe921/canvas-editor/issues/1540)
+* support number control format #1538 ([78cf748](https://github.com/Hufe921/canvas-editor/commit/78cf748c6c646435c6661f7d71eaade630426890)), closes [#1538](https://github.com/Hufe921/canvas-editor/issues/1538)
+* use native Popover API for context menu ([a49684b](https://github.com/Hufe921/canvas-editor/commit/a49684b58d394ce0f164b4d2c58bb277d67699c2))
+
+
+
+# [1.4.0](https://github.com/Hufe921/canvas-editor/compare/v1.3.0...v1.4.0) (2026-12-12)
+
+
+### Features
+
+* add shape display modes #1535 ([d317639](https://github.com/Hufe921/canvas-editor/commit/d317639574644306cc1f64bdf73372e51afaddd4)), closes [#1535](https://github.com/Hufe921/canvas-editor/issues/1535)
+* add shape insertion and editing support #1535 ([9e7823e](https://github.com/Hufe921/canvas-editor/commit/9e7823e797e0471ca8033ab8065fa1ca4be3100f)), closes [#1535](https://github.com/Hufe921/canvas-editor/issues/1535)
+* add tableDisplay option for tables #1163 ([5ca1dd4](https://github.com/Hufe921/canvas-editor/commit/5ca1dd43ffd6e2a2a3fb39b178acbdf7954825f1)), closes [#1163](https://github.com/Hufe921/canvas-editor/issues/1163)
+* support text box #888 ([6b9fe43](https://github.com/Hufe921/canvas-editor/commit/6b9fe43b412613f46a8110a6c92a6008f2d3e7fb)), closes [#888](https://github.com/Hufe921/canvas-editor/issues/888)
+
+
+
+# [1.3.0](https://github.com/Hufe921/canvas-editor/compare/v1.2.0...v1.3.0) (2026-11-29)
+
+
+### Bug Fixes
+
+* correct date handling and optimize cascade evaluation ([a286a90](https://github.com/Hufe921/canvas-editor/commit/a286a908fe8c824997459649a7b3dfc375fcc1d4))
+* keep footnote rows that exactly fit the page bottom #1521 ([c356503](https://github.com/Hufe921/canvas-editor/commit/c356503c42cba5e3e112a40294a8047b64629013)), closes [#1521](https://github.com/Hufe921/canvas-editor/issues/1521)
+* preserve underline when updating control value #1530 ([a431eb0](https://github.com/Hufe921/canvas-editor/commit/a431eb008d119d4e35a9718b2ad4dde9b31d55ad)), closes [#1530](https://github.com/Hufe921/canvas-editor/issues/1530)
+
+
+### Features
+
+* add bidi text support #451 ([860459c](https://github.com/Hufe921/canvas-editor/commit/860459c90769e1fe7f1862ac25d281af5101189e)), closes [#451](https://github.com/Hufe921/canvas-editor/issues/451)
+* support context-based control rules #1529 ([b87c9e1](https://github.com/Hufe921/canvas-editor/commit/b87c9e1a2e9029ba5126b511f008874ef5034743)), closes [#1529](https://github.com/Hufe921/canvas-editor/issues/1529)
+* support image placeholder for controls #1528 ([11749a5](https://github.com/Hufe921/canvas-editor/commit/11749a55a41f7743a39b15fe95622720793a5a61)), closes [#1528](https://github.com/Hufe921/canvas-editor/issues/1528)
+* support image rotation and cropping #1523 ([d927998](https://github.com/Hufe921/canvas-editor/commit/d927998fc02041ee6ec153a43ee9d13014f4fbf2)), closes [#1523](https://github.com/Hufe921/canvas-editor/issues/1523)
+
+
+### Tests
+
+* fix backend interaction selector ([479d7b1](https://github.com/Hufe921/canvas-editor/commit/479d7b1e2fc6a1fdb4dd1d919395121c0eadc1a4))
+
+
+
+# [1.2.0](https://github.com/Hufe921/canvas-editor/compare/v1.1.0...v1.2.0) (2026-11-13)
+
+
+### Bug Fixes
+
+* prevent browser extensions from blocking print ([7cfc3f4](https://github.com/Hufe921/canvas-editor/commit/7cfc3f4e36c85a5f236af08ac1a53895d1df448b))
+
+
+### Documentation
+
+* update collaboration branch link ([38ace63](https://github.com/Hufe921/canvas-editor/commit/38ace63810fb80f2525f6cc33b1b6c242b5b75b0))
+
+
+### Features
+
+* add footnote support #747 ([6042a14](https://github.com/Hufe921/canvas-editor/commit/6042a1411e14abb9de56ed6a263afaca2470443b)), closes [#747](https://github.com/Hufe921/canvas-editor/issues/747)
+* add getRangeRects command ([bda7144](https://github.com/Hufe921/canvas-editor/commit/bda7144d21f2f50cff2a03a1c0d1b9394e1bba66))
+* add optional multi-page layout #1270 ([bcb0ecc](https://github.com/Hufe921/canvas-editor/commit/bcb0ecc3ce2c075f6893752b99fa24c33acaad4c)), closes [#1270](https://github.com/Hufe921/canvas-editor/issues/1270)
+* add paragraph drag #621 ([8c3ac29](https://github.com/Hufe921/canvas-editor/commit/8c3ac2912793e1faa989ad2af64adc64f9d40389)), closes [#621](https://github.com/Hufe921/canvas-editor/issues/621)
+* prevent word splitting around surround images #1200 ([7c4e8e6](https://github.com/Hufe921/canvas-editor/commit/7c4e8e66323f08e40b697f50ef25b8476a39a267)), closes [#1200](https://github.com/Hufe921/canvas-editor/issues/1200)
+
+
+### Refactor
+
+* optimize large document rendering and editing ([1724daa](https://github.com/Hufe921/canvas-editor/commit/1724daad5c079d577e719bd1799f1f18651a0644))
+
+
+### Tests
+
+* chore: fix lint and test timeouts ([d2aaf57](https://github.com/Hufe921/canvas-editor/commit/d2aaf574528b58649ab084c51a9ac9c05dce54cc))
+
+
+
+# [1.1.0](https://github.com/Hufe921/canvas-editor/compare/v1.0.6...v1.1.0) (2026-11-06)
+
+
+### Bug Fixes
+
+* exclude trace-deleted titles from catalog #1510 ([84389f2](https://github.com/Hufe921/canvas-editor/commit/84389f2a1dc23360da17d5428727d3e72adc619f)), closes [#1510](https://github.com/Hufe921/canvas-editor/issues/1510)
+* hide table tool in form mode #1511 ([8b94772](https://github.com/Hufe921/canvas-editor/commit/8b9477218871353553d07ca2d4ee4a1f40f8f465)), closes [#1511](https://github.com/Hufe921/canvas-editor/issues/1511)
+* place contextmenu by available viewport space #1514 ([73ad2fa](https://github.com/Hufe921/canvas-editor/commit/73ad2fa86e3d64a888ae467ada29d80265174d72)), closes [#1514](https://github.com/Hufe921/canvas-editor/issues/1514)
+
+
+### Documentation
+
+* add pdf export notes ([09bdb1f](https://github.com/Hufe921/canvas-editor/commit/09bdb1f3e80a1bee28ff6a6717c17b052860e54b))
+* update README SVG render layer entry to built-in backend ([7cfb52e](https://github.com/Hufe921/canvas-editor/commit/7cfb52ed5ea87faa4a6e7a336e0c46caff142fa3))
+
+
+### Features
+
+* add line-end punctuation hanging option #692 ([68f1a41](https://github.com/Hufe921/canvas-editor/commit/68f1a41753a6ce093e59f1d6f0ad11733960154d)), closes [#692](https://github.com/Hufe921/canvas-editor/issues/692)
+* add paragraph indent and ruler indent markers #725 #1190 #1459 ([4be9e29](https://github.com/Hufe921/canvas-editor/commit/4be9e29228d980c41e57811c629d4965e54d1e62)), closes [#725](https://github.com/Hufe921/canvas-editor/issues/725) [#1190](https://github.com/Hufe921/canvas-editor/issues/1190) [#1459](https://github.com/Hufe921/canvas-editor/issues/1459)
+* add paragraph indent and tab hanging indent #725 #1190 ([948e6ac](https://github.com/Hufe921/canvas-editor/commit/948e6ac583f63efc48403e2a63a32456ee9c274c)), closes [#725](https://github.com/Hufe921/canvas-editor/issues/725) [#1190](https://github.com/Hufe921/canvas-editor/issues/1190)
+* add paragraph tab stops with leader and ruler marks #256 ([1865c9b](https://github.com/Hufe921/canvas-editor/commit/1865c9b063def06a36ba27151a781d4893fca076)), closes [#256](https://github.com/Hufe921/canvas-editor/issues/256)
+* add SVG rendering backend #374 ([cf51314](https://github.com/Hufe921/canvas-editor/commit/cf51314a5179a709b9ef9d13cea8041257d02cfb)), closes [#374](https://github.com/Hufe921/canvas-editor/issues/374)
+* promote incremental layout to stable and enable by default ([516f1a4](https://github.com/Hufe921/canvas-editor/commit/516f1a437f7fa6fcbb7a0f41d8f552ac0087a3a4))
+
+
+### Tests
+
+* stabilize canvas rendering regression tests ([9a1c3d8](https://github.com/Hufe921/canvas-editor/commit/9a1c3d807cdf4817329b8682d3b3d546b9956147))
+
+
+
+## [1.0.6](https://github.com/Hufe921/canvas-editor/compare/v1.0.5...v1.0.6) (2026-10-23)
+
+
+### Bug Fixes
+
+* exclude paragraph spacingAfter from row decorations #1498 ([1d7cd1a](https://github.com/Hufe921/canvas-editor/commit/1d7cd1a7742f3e8af1f67536a5157d03b2945de7)), closes [#1498](https://github.com/Hufe921/canvas-editor/issues/1498)
+* honor extraPickAttrs for table row and cell identities #1492 ([71aa099](https://github.com/Hufe921/canvas-editor/commit/71aa0996c2d4c827ec5d86d9acee80eb0a3f98a4)), closes [#1492](https://github.com/Hufe921/canvas-editor/issues/1492)
+* use 24-hour format for date control and parse value by dateFormat #1503 ([b598ce9](https://github.com/Hufe921/canvas-editor/commit/b598ce927572ed453b420e742a2f9f5bd38aa45b)), closes [#1503](https://github.com/Hufe921/canvas-editor/issues/1503)
+
+
+### Chores
+
+* add prepublishOnly script for release preparation ([ced4746](https://github.com/Hufe921/canvas-editor/commit/ced4746ba13c7f2d3bbad0644fdff5e842eba049))
+
+
+### Features
+
+* add area minimum height with resize handle #1051 ([75b4c14](https://github.com/Hufe921/canvas-editor/commit/75b4c14e7da589b46912abf4b14597e3d99026bb)), closes [#1051](https://github.com/Hufe921/canvas-editor/issues/1051)
+* add checkbox cross mark style #1501 ([a3b2a93](https://github.com/Hufe921/canvas-editor/commit/a3b2a93d321802e202cfba4ccbdd955a98d91761)), closes [#1501](https://github.com/Hufe921/canvas-editor/issues/1501)
+* add paragraph spacing #499 ([124bbcc](https://github.com/Hufe921/canvas-editor/commit/124bbcc5176ee91935cfef5ec2374aff5284cb3a)), closes [#499](https://github.com/Hufe921/canvas-editor/issues/499)
+* add table cell border color/width setting #1053 ([4a2bf92](https://github.com/Hufe921/canvas-editor/commit/4a2bf92cf676de9decc7713b63b0c6f20fb8aaac)), closes [#1053](https://github.com/Hufe921/canvas-editor/issues/1053)
+
+
+### Tests
+
+* trim multi-page diff test load for CI timeout ([e8d0be8](https://github.com/Hufe921/canvas-editor/commit/e8d0be8f4c7d23ef1056a35b0891a3bc1083db82))
+
+
+
+## [1.0.5](https://github.com/Hufe921/canvas-editor/compare/v1.0.4...v1.0.5) (2026-10-11)
+
+
+### Bug Fixes
+
+* control background highlight overflow with multiple controls in a row #1483 ([93599da](https://github.com/Hufe921/canvas-editor/commit/93599dab33d8bfd206ae4b776eced8e64112c46d)), closes [#1483](https://github.com/Hufe921/canvas-editor/issues/1483)
+* keep selection anchor on shift+click and shift+up/down #1489 ([a68c0e4](https://github.com/Hufe921/canvas-editor/commit/a68c0e466320555811784cf7f6a861a25e351be6)), closes [#1489](https://github.com/Hufe921/canvas-editor/issues/1489)
+* respect pending caret formatting during toggles #1487 ([bc4fcd7](https://github.com/Hufe921/canvas-editor/commit/bc4fcd70bbf28ab9c9317d436eed2f53a9461679)), closes [#1487](https://github.com/Hufe921/canvas-editor/issues/1487)
+
+
+### Features
+
+* add row-level incremental layout for large documents #837 ([ffa18f9](https://github.com/Hufe921/canvas-editor/commit/ffa18f9cb7140ceb6d87c43c9a1bfe9a14e4d5a9)), closes [#837](https://github.com/Hufe921/canvas-editor/issues/837)
+* per-control background colors overriding global control options #1484 ([921e924](https://github.com/Hufe921/canvas-editor/commit/921e9243ae9d7dcd14d0802a2de066f61ca6faa0)), closes [#1484](https://github.com/Hufe921/canvas-editor/issues/1484)
+
+
+
 ## [1.0.4](https://github.com/Hufe921/canvas-editor/compare/v1.0.3...v1.0.4) (2026-09-27)
 
 

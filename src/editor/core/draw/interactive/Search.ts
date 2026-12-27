@@ -11,9 +11,10 @@ import {
   ISearchResult,
   ISearchResultRestArgs
 } from '../../../interface/Search'
-import { getUUID, indexOf, isNumber } from '../../../utils'
+import { getUUID, indexOf, isNumber, splitText } from '../../../utils'
 import { Position } from '../../position/Position'
 import { RangeManager } from '../../range/RangeManager'
+import type { IRenderContext } from '../../render/model/RenderContext'
 import { Draw } from '../Draw'
 
 export interface INavigateInfo {
@@ -195,7 +196,8 @@ export class Search {
   ): ISearchResult[] {
     const { isRegEnable = false, isIgnoreCase = true } =
       this.searchOptions || {}
-    const keyword = isIgnoreCase ? payload.toLocaleLowerCase() : payload
+    const keyword =
+      !isRegEnable && isIgnoreCase ? payload.toLocaleLowerCase() : payload
     const searchMatchList: ISearchResult[] = []
     // 分组
     const elementListGroup: {
@@ -246,28 +248,36 @@ export class Search {
       restArgs?: ISearchResultRestArgs
     ) {
       if (!payload) return
-      let text = elementList
-        .map(e =>
-          !e.type ||
-          (TEXTLIKE_ELEMENT_TYPE.includes(e.type) &&
-            e.controlComponent !== ControlComponent.CHECKBOX &&
-            e.controlComponent !== ControlComponent.RADIO &&
-            !e.hide &&
-            !e.control?.hide &&
-            !e.area?.hide &&
-            !traceParticle.isTraceHidden(e))
-            ? e.value
-            : ZERO
-        )
-        .filter(Boolean)
-        .join('')
-      if (isIgnoreCase) {
-        text = text.toLocaleLowerCase()
-      }
+      const valueList = elementList.map(e =>
+        !e.type ||
+        (TEXTLIKE_ELEMENT_TYPE.includes(e.type) &&
+          e.controlComponent !== ControlComponent.CHECKBOX &&
+          e.controlComponent !== ControlComponent.RADIO &&
+          !e.hide &&
+          !e.control?.hide &&
+          !e.area?.hide &&
+          !traceParticle.isTraceHidden(e))
+          ? e.value
+          : ZERO
+      )
+      const shouldLowerCase = !isRegEnable && isIgnoreCase
+      const normalizedValueList = valueList.map(value =>
+        shouldLowerCase ? value.toLocaleLowerCase() : value
+      )
+      const text = normalizedValueList.join('')
+      // 按实际参与搜索的文本长度建立元素索引映射
+      const elementIndexList: number[] = []
+      normalizedValueList.forEach((value, index) => {
+        for (let i = 0; i < value.length; i++) {
+          elementIndexList.push(index)
+        }
+      })
       // 匹配的结果列表
       const matchList: { index: number; length: number }[] = []
       // 从索引0开始依次匹配
-      const searchStr = isRegEnable ? new RegExp(payload) : payload
+      const searchStr = isRegEnable
+        ? new RegExp(payload, isIgnoreCase ? 'i' : '')
+        : payload
       let { index, length } = indexOf(text, searchStr)
       while (index !== -1 && length !== 0) {
         matchList.push({
@@ -281,11 +291,13 @@ export class Search {
       for (let m = 0; m < matchList.length; m++) {
         const { index: startIndex, length: matchLength } = matchList[m]
         const groupId = getUUID()
-        for (let i = 0; i < matchLength; i++) {
-          const index = startIndex + i + (restArgs?.startIndex || 0)
+        const matchIndexSet = new Set(
+          elementIndexList.slice(startIndex, startIndex + matchLength)
+        )
+        for (const elementIndex of matchIndexSet) {
           searchMatchList.push({
             type,
-            index,
+            index: elementIndex + (restArgs?.startIndex || 0),
             groupId,
             ...restArgs
           })
@@ -342,7 +354,7 @@ export class Search {
     }
   }
 
-  public render(ctx: CanvasRenderingContext2D, pageIndex: number) {
+  public render(ctx: IRenderContext, pageIndex: number) {
     if (
       !this.searchMatchList ||
       !this.searchMatchList.length ||
@@ -415,6 +427,7 @@ export class Search {
     }
     if (!matchList?.length) return
     const isDesignMode = this.draw.isDesignMode()
+    const payloadList = splitText(payload)
     if (!this.draw.getOptions().trace.disabled) {
       this.replaceWithTrace(payload, matchList)
       return
@@ -469,8 +482,8 @@ export class Search {
         if (!~firstMatchIndex) {
           firstMatchIndex = m
         }
-        for (let p = 0; p < payload.length; p++) {
-          const value = payload[p]
+        for (let p = 0; p < payloadList.length; p++) {
+          const value = payloadList[p]
           if (p === 0) {
             tableElement.value = value
           } else {
@@ -512,8 +525,8 @@ export class Search {
           pageDiffCount--
           continue
         }
-        for (let p = 0; p < payload.length; p++) {
-          const value = payload[p]
+        for (let p = 0; p < payloadList.length; p++) {
+          const value = payloadList[p]
           if (p === 0) {
             element.value = value
           } else {
@@ -532,7 +545,7 @@ export class Search {
     if (!~firstMatchIndex) return
     // 定位-首个被匹配关键词后
     const firstMatch = matchList[firstMatchIndex]
-    const firstIndex = firstMatch.index + (payload.length - 1)
+    const firstIndex = firstMatch.index + (payloadList.length - 1)
     if (firstMatch.type === EditorContext.TABLE) {
       const { tableIndex, trIndex, tdIndex, index } = firstMatch
       const element =
@@ -559,6 +572,7 @@ export class Search {
   }
 
   private replaceWithTrace(payload: string, matchList: ISearchResult[]) {
+    const payloadList = splitText(payload)
     const matchGroupList: ISearchResult[][] = []
     for (const match of matchList) {
       const lastGroup = matchGroupList[matchGroupList.length - 1]
@@ -609,7 +623,7 @@ export class Search {
       if (!sourceElement) continue
       const replaceIndex = targetElementList.indexOf(sourceElement, startIndex)
       if (payload) {
-        const insertElementList = payload.split('').map(value => {
+        const insertElementList = payloadList.map(value => {
           const element: IElement = {
             ...sourceElement,
             value
@@ -627,7 +641,7 @@ export class Search {
       }
       firstReplacedMatch = firstMatch
       firstReplacedIndex = payload
-        ? replaceIndex + payload.length - 1
+        ? replaceIndex + payloadList.length - 1
         : Math.max(replaceIndex - 1, 0)
     }
     if (!firstReplacedMatch) return

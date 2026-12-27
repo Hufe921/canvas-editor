@@ -28,6 +28,13 @@ export const INTERNAL_CONTEXT_MENU_KEY = {
     TEXT_WRAP_FLOAT_TOP: 'imageTextWrapFloatTop',
     TEXT_WRAP_FLOAT_BOTTOM: 'imageTextWrapFloatBottom'
   },
+  SHAPE: {
+    TEXT_WRAP: 'shapeTextWrap',
+    TEXT_WRAP_EMBED: 'shapeTextWrapEmbed',
+    TEXT_WRAP_UP_DOWN: 'shapeTextWrapUpDown',
+    TEXT_WRAP_FLOAT_TOP: 'shapeTextWrapFloatTop',
+    TEXT_WRAP_FLOAT_BOTTOM: 'shapeTextWrapFloatBottom'
+  },
   TABLE: {
     BORDER: 'border',
     BORDER_ALL: 'tableBorderAll',
@@ -46,6 +53,9 @@ export const INTERNAL_CONTEXT_MENU_KEY = {
     VERTICAL_ALIGN_TOP: 'tableVerticalAlignTop',
     VERTICAL_ALIGN_MIDDLE: 'tableVerticalAlignMiddle',
     VERTICAL_ALIGN_BOTTOM: 'tableVerticalAlignBottom',
+    DISPLAY: 'tableDisplay',
+    DISPLAY_INLINE: 'tableDisplayInline',
+    DISPLAY_BLOCK: 'tableDisplayBlock',
     INSERT_ROW_COL: 'tableInsertRowCol',
     INSERT_TOP_ROW: 'tableInsertTopRow',
     INSERT_BOTTOM_ROW: 'tableInsertBottomRow',

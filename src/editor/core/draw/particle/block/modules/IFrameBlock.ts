@@ -17,7 +17,7 @@ export class IFrameBlock {
     return this.iframe
   }
 
-  private _defineIframeProperties(iframeWindow: Window) {
+  public defineIframeProperties(iframeWindow: Window) {
     Object.defineProperties(iframeWindow, {
       // 禁止获取parent避免安全漏洞
       parent: {
@@ -49,7 +49,7 @@ export class IFrameBlock {
     }
     blockItemContainer.append(iframe)
     // 重新定义iframe上属性
-    this._defineIframeProperties(iframe.contentWindow!)
+    this.defineIframeProperties(iframe.contentWindow!)
     this.iframe = iframe
   }
 

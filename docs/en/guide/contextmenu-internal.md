@@ -25,6 +25,14 @@
   - Float above text
   - Float below text
 
+## Shape
+
+- Text wrapping
+  - Embed
+  - Up down
+  - Float above text
+  - Float below text
+
 ## Table
 
 - Table borders

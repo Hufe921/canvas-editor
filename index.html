@@ -174,6 +174,57 @@
             </ul>
           </div>
         </div>
+        <div class="menu-item__spacing">
+          <i title="段落设置"></i>
+          <div class="options">
+            <div class="spacing-option">
+              <span class="spacing-option__label">段前距</span>
+              <div class="spacing-option__stepper">
+                <button type="button" data-spacingbefore-decrease>-</button>
+                <input type="number" min="0" step="6" value="0" data-spacingbefore-input />
+                <button type="button" data-spacingbefore-increase>+</button>
+              </div>
+            </div>
+            <div class="spacing-option">
+              <span class="spacing-option__label">段后距</span>
+              <div class="spacing-option__stepper">
+                <button type="button" data-spacingafter-decrease>-</button>
+                <input type="number" min="0" step="6" value="0" data-spacingafter-input />
+                <button type="button" data-spacingafter-increase>+</button>
+              </div>
+            </div>
+            <div class="spacing-option">
+              <span class="spacing-option__label">左缩进</span>
+              <div class="spacing-option__stepper">
+                <button type="button" data-indentleft-decrease>-</button>
+                <input type="number" min="0" step="16" value="0" data-indentleft-input />
+                <button type="button" data-indentleft-increase>+</button>
+              </div>
+            </div>
+            <div class="spacing-option">
+              <span class="spacing-option__label">右缩进</span>
+              <div class="spacing-option__stepper">
+                <button type="button" data-indentright-decrease>-</button>
+                <input type="number" min="0" step="16" value="0" data-indentright-input />
+                <button type="button" data-indentright-increase>+</button>
+              </div>
+            </div>
+            <div class="spacing-option">
+              <span class="spacing-option__label">首行缩进</span>
+              <div class="spacing-option__stepper">
+                <button type="button" data-indentfirstline-decrease>-</button>
+                <input type="number" step="16" value="0" data-indentfirstline-input />
+                <button type="button" data-indentfirstline-increase>+</button>
+              </div>
+            </div>
+            <div class="spacing-option">
+              <span class="spacing-option__label">制表位</span>
+              <button type="button" class="tabstop-clear" data-tabstops-clear>清除</button>
+            </div>
+            <div class="tabstop-rows" data-tabstops-rows></div>
+            <button type="button" class="tabstop-add" data-tabstops-add>+ 添加制表位</button>
+          </div>
+        </div>
         <div class="menu-item__list">
           <i></i>
           <div class="options">
@@ -231,6 +282,22 @@
         <div class="menu-item__image">
           <i title="图片"></i>
           <input type="file" id="image" accept=".png, .jpg, .jpeg, .svg, .gif">
+        </div>
+        <div class="menu-item__shape" title="插入形状">
+          <i title="插入形状">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="1.5" y="2" width="8" height="7" rx="1" fill="none" stroke="#3D4757" stroke-width="1"></rect>
+              <circle cx="10.5" cy="10.5" r="4" fill="none" stroke="#3D4757" stroke-width="1"></circle>
+            </svg>
+          </i>
+          <div class="shape-panel">
+            <div class="shape-panel__tip">选择形状后在文档中拖曳绘制，Esc 取消</div>
+            <div class="shape-catalog"></div>
+            <div class="shape-format">
+              <div class="shape-format__title">形状格式</div>
+              <div class="shape-format__actions"><button type="button" data-shape-flip="horizontal">水平翻转</button><button type="button" data-shape-flip="vertical">垂直翻转</button><button type="button" data-shape-delete>删除</button></div>
+            </div>
+          </div>
         </div>
         <div class="menu-item__hyperlink">
           <i title="超链接"></i>
@@ -375,11 +442,61 @@
           <i></i>
         </div>
         <div class="page-mode">
-          <i title="页面模式(分页、连页)"></i>
+          <i title="页面视图设置"></i>
+          <div class="options page-view-options">
+            <div class="page-view-options__header">页面视图</div>
+            <section class="page-view-group">
+              <div class="page-view-group__title">纸张模式</div>
+              <div class="page-view-group__description">控制文档是否按纸张分页</div>
+              <ul>
+                <li data-page-mode="paging" class="active">
+                  <span>分页</span>
+                  <small>按纸张逐页显示</small>
+                </li>
+                <li data-page-mode="continuity">
+                  <span>连页</span>
+                  <small>连续显示文档内容</small>
+                </li>
+              </ul>
+            </section>
+            <section class="page-view-group">
+              <div class="page-view-group__title">页面布局</div>
+              <div class="page-view-group__description">仅分页模式生效，不影响分页结果</div>
+              <ul>
+                <li data-page-layout="single" class="active">
+                  <span>单页</span>
+                  <small>每行只显示一页</small>
+                </li>
+                <li data-page-layout="multiple">
+                  <span>多页</span>
+                  <small>按可用宽度同屏排列</small>
+                </li>
+              </ul>
+            </section>
+          </div>
+        </div>
+        <div class="page-mode backend-switch" title="渲染后端">
+          <i></i>
           <div class="options">
             <ul>
-              <li data-page-mode="paging" class="active">分页</li>
-              <li data-page-mode="continuity">连页</li>
+              <li data-backend="canvas">Canvas</li>
+              <li data-backend="svg">SVG</li>
+            </ul>
+          </div>
+        </div>
+        <div class="text-direction" data-direction="ltr" title="文字方向">
+          <i></i>
+          <div class="options text-direction-options">
+            <div class="text-direction-options__header">文字方向</div>
+            <ul>
+              <li data-text-direction="ltr" class="active">
+                <i class="text-direction-option__icon--ltr"></i>
+                <span>从左到右</span>
+              </li>
+              <li data-text-direction="rtl">
+                <i class="text-direction-option__icon--rtl"></i>
+                <span>从右到左</span>
+              </li>
             </ul>
           </div>
         </div>

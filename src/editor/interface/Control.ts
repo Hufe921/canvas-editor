@@ -1,4 +1,8 @@
-import { FlexDirection, LocationPosition } from '../dataset/enum/Common'
+import {
+  CheckboxMarkType,
+  FlexDirection,
+  LocationPosition
+} from '../dataset/enum/Common'
 import {
   ControlType,
   ControlIndentation,
@@ -9,9 +13,14 @@ import { MoveDirection } from '../dataset/enum/Observer'
 import { RowFlex } from '../dataset/enum/Row'
 import { IDrawOption } from './Draw'
 import { IElement } from './Element'
+import { ITextDecoration } from './Text'
 import { IPositionContext } from './Position'
 import { IRange } from './Range'
 import { IRow, IRowElement } from './Row'
+
+export type RuleContextValue = string | number | boolean | null
+
+export type RuleContext = Record<string, RuleContextValue>
 
 export interface IValueSet {
   value: string
@@ -34,6 +43,7 @@ export interface IControlCheckbox {
   max?: number
   flexDirection: FlexDirection
   valueSets: IValueSet[]
+  markType?: CheckboxMarkType
 }
 
 export interface IControlRadio {
@@ -46,9 +56,17 @@ export interface IControlDate {
   dateFormat?: string
 }
 
+// 数值控件格式（符号均为单字符）
+export interface IControlNumberFormat {
+  thousandsSeparator?: string // 千分位分隔符，如 ','、'.'，缺省不加千分位
+  decimalPlaces?: number // 小数位数：不足补 0，超出四舍五入，缺省不固定
+  decimalSeparator?: string // 小数符号，缺省 '.'
+}
+
 export interface IControlNumber {
   numberExclusiveOptions?: {
     calculatorDisabled?: boolean
+    format?: IControlNumberFormat
   }
 }
 
@@ -72,16 +90,28 @@ export interface IControlRule {
   required?: boolean // 必填（校验时使用，可被级联动态控制）
 }
 
+export interface IControlEffect {
+  hide?: boolean
+  required?: boolean
+  disabled?: boolean
+  deletable?: boolean
+}
+
+export interface IControlConditionRule {
+  expression: string
+  effects: IControlEffect
+  elseEffects?: IControlEffect
+}
+
 export interface IControlBasic {
   type: ControlType
   value: IElement[] | null
-  placeholder?: string
+  placeholder?: string | IElement[]
   conceptId?: string
   groupId?: string
   prefix?: string
   postfix?: string
   minWidth?: number
-  underline?: boolean
   border?: boolean
   extension?: unknown
   indentation?: ControlIndentation
@@ -89,8 +119,14 @@ export interface IControlBasic {
   preText?: string
   postText?: string
   cascade?: IControlCascadeRule[]
+  rules?: IControlConditionRule[]
   validation?: IControlValidation
   compute?: string // 计算表达式：结果自动回写本控件值（如 BMI）
+  // 控件级背景色（优先级高于全局 control 配置同名属性）
+  activeBackgroundColor?: string
+  disabledBackgroundColor?: string
+  existValueBackgroundColor?: string
+  noValueBackgroundColor?: string
 }
 
 export interface IControlStyle {
@@ -99,7 +135,9 @@ export interface IControlStyle {
   bold?: boolean
   highlight?: string
   italic?: boolean
+  underline?: boolean
   strikeout?: boolean
+  textDecoration?: ITextDecoration
 }
 
 export type IControl = IControlBasic &
@@ -262,12 +300,7 @@ export interface ICascadeAction {
   conceptId?: string // 目标控件/标题 conceptId（可多个，批量控制）
   // 与 controlId 可同时配置，合并命中全部应用
   targetType?: CascadeTargetType // conceptId 消歧用，缺省自动探测：先控件后标题
-  effects: {
-    hide?: boolean
-    required?: boolean
-    disabled?: boolean
-    deletable?: boolean
-  }
+  effects: IControlEffect
 }
 
 export interface IControlCascadeRule {

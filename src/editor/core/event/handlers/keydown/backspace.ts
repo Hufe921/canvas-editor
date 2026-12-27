@@ -71,7 +71,6 @@ export function backspace(evt: KeyboardEvent, host: CanvasEvent) {
   // 可输入性验证
   const rangeManager = draw.getRange()
   if (!rangeManager.getIsCanInput()) return
-  // 隐藏元素删除 / 跳过留痕删除元素
   if (rangeManager.getIsCollapsed()) {
     backspaceHideElement(host)
   }
@@ -137,9 +136,9 @@ export function backspace(evt: KeyboardEvent, host: CanvasEvent) {
       const paragraphElementList = rangeManager.getRangeParagraphElementList()
       if (paragraphElementList) {
         const preElement = elementList[startIndex - 1]
-        paragraphElementList.forEach(element => {
-          element.rowFlex = preElement?.rowFlex
-          element.rowMargin = preElement?.rowMargin
+        draw.setElementProperty(paragraphElementList, {
+          rowFlex: preElement?.rowFlex,
+          rowMargin: preElement?.rowMargin
         })
       }
     }
@@ -155,15 +154,18 @@ export function backspace(evt: KeyboardEvent, host: CanvasEvent) {
     ) {
       const preTitleId = preElement.titleId
       const nextTitleId = nextElement.titleId
-      // 循环处理后面的元素修改为前面标题的titleId
+      // 循环处理换行符后面的标题元素
       let nextIndex = endIndex + 1
+      const start = nextIndex
       while (
         nextIndex < elementList.length &&
         elementList[nextIndex]?.titleId === nextTitleId
       ) {
-        elementList[nextIndex].titleId = preTitleId
         nextIndex++
       }
+      draw.setElementProperty(elementList.slice(start, nextIndex), {
+        titleId: preTitleId
+      })
     }
     if (!isCollapsed) {
       draw.deleteElementList(elementList, startIndex + 1, endIndex - startIndex)
@@ -171,6 +173,14 @@ export function backspace(evt: KeyboardEvent, host: CanvasEvent) {
       draw.deleteElementList(elementList, index, 1)
     }
     curIndex = isCollapsed ? index - 1 : startIndex
+    // 删除选中的浮动对象后退出选中态
+    const positionContext = draw.getPosition().getPositionContext()
+    if (positionContext.isTextBoxObject || positionContext.isShapeObject) {
+      draw.getPosition().setPositionContext({
+        isTable: false,
+        index: curIndex
+      })
+    }
   }
   draw.getGlobalEvent().setCanvasEventAbility()
   if (curIndex === null) {

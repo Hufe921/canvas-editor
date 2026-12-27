@@ -1,5 +1,5 @@
 import { UNICODE_SYMBOL_REG } from '../dataset/constant/Regular'
-import { IElementFillRect } from '../interface/Element'
+import { IElement, IElementFillRect } from '../interface/Element'
 
 export function debounce<T extends unknown[]>(
   func: (...arg: T) => unknown,
@@ -372,6 +372,10 @@ export function isRectIntersect(
   return true
 }
 
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), Math.max(min, max))
+}
+
 export function isNonValue(value: unknown): boolean {
   return value === undefined || value === null
 }
@@ -383,6 +387,13 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
     img.onerror = reject
     img.src = src
   })
+}
+
+// 加载图片元素的原始尺寸并回填
+export async function loadImageSize(element: IElement) {
+  const image = await loadImage(element.value)
+  element.width = image.naturalWidth
+  element.height = image.naturalHeight
 }
 
 export function normalizeLineBreak(text: string): string {
@@ -452,4 +463,14 @@ export function scrollIntoView(container: HTMLElement, selected: HTMLElement) {
   } else if (bottom > viewRectBottom) {
     container.scrollTop = bottom - container.clientHeight
   }
+}
+
+// 是否支持 HTML-in-Canvas(Chrome 157+),检测方式为官方推荐写法:
+// https://developer.chrome.com/docs/web-platform/html-in-canvas/concepts
+export function supportsHtmlInCanvas(): boolean {
+  if (typeof document === 'undefined') return false
+  const canvas = document.createElement('canvas')
+  canvas.setAttribute('content', 'drawable')
+  const { content } = canvas as HTMLCanvasElement & { content?: string }
+  return content === 'drawable'
 }

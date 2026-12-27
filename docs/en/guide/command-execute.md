@@ -380,6 +380,22 @@ Usage:
 instance.command.executeRowFlex(rowFlex: RowFlex)
 ```
 
+## executeDirection
+
+Feature: Set the text direction for paragraphs in the current selection. Supports `LTR` (left-to-right), `RTL` (right-to-left), and `AUTO` (resolved from the first strong directional character). Bidirectional layout handles numbers, punctuation, brackets, superscripts/subscripts, visual carets, and selections.
+
+Usage:
+
+```javascript
+instance.command.executeDirection(direction: TextDirection)
+```
+
+Example:
+
+```javascript
+instance.command.executeDirection(TextDirection.RTL)
+```
+
 ## executeRowMargin
 
 Feature: Paragraph line spacing
@@ -390,14 +406,86 @@ Usage:
 instance.command.executeRowMargin(rowMargin: number)
 ```
 
-## executeInsertTable
+## executeSpacingBefore
 
-Feature: Insert table
+Feature: Paragraph spacing before
 
 Usage:
 
 ```javascript
-instance.command.executeInsertTable(row: number, col: number)
+instance.command.executeSpacingBefore(spacingBefore: number)
+```
+
+## executeSpacingAfter
+
+Feature: Paragraph spacing after
+
+Usage:
+
+```javascript
+instance.command.executeSpacingAfter(spacingAfter: number)
+```
+
+## executeIndentLeft
+
+Feature: Paragraph left indent
+
+Usage:
+
+```javascript
+instance.command.executeIndentLeft(indentLeft: number)
+```
+
+## executeIndentRight
+
+Feature: Paragraph right indent
+
+Usage:
+
+```javascript
+instance.command.executeIndentRight(indentRight: number)
+```
+
+## executeIndentFirstLine
+
+Feature: Paragraph first-line indent (negative for hanging indent)
+
+Usage:
+
+```javascript
+instance.command.executeIndentFirstLine(indentFirstLine: number)
+```
+
+## executeSetTabStops
+
+Feature: Set tab stops of the current paragraph (pass an empty array to clear)
+
+Usage:
+
+```javascript
+instance.command.executeSetTabStops(payload: ITabStop[])
+```
+
+## executeInsertTable
+
+Feature: Insert table. The optional `options.tableDisplay` sets the layout (`TableDisplay.INLINE`: exclusive row, default; `TableDisplay.BLOCK`: non-exclusive row, can share a line with text), and `options.width` sets the table width (defaults to half of the context width when non-exclusive and not specified)
+
+Usage:
+
+```javascript
+instance.command.executeInsertTable(row: number, col: number, options?: IInsertTableOption)
+// Insert a non-exclusive-row table at the caret
+instance.command.executeInsertTable(2, 2, { tableDisplay: TableDisplay.BLOCK })
+```
+
+## executeChangeTableDisplay
+
+Feature: Set the layout of the table at the caret (`TableDisplay.INLINE`: exclusive row; `TableDisplay.BLOCK`: non-exclusive row, can share a line with text)
+
+Usage:
+
+```javascript
+instance.command.executeChangeTableDisplay(tableDisplay: TableDisplay)
 ```
 
 ## executeInsertTableTopRow
@@ -550,6 +638,26 @@ Usage:
 instance.command.executeTableTdBorderType(payload: TdBorder)
 ```
 
+## executeTableTdBorderColor
+
+Feature: Table td border color (pass an empty string to restore the table border color)
+
+Usage:
+
+```javascript
+instance.command.executeTableTdBorderColor(payload: string)
+```
+
+## executeTableTdBorderWidth
+
+Feature: Table td border width (pass 0 to restore the table border width)
+
+Usage:
+
+```javascript
+instance.command.executeTableTdBorderWidth(payload: number)
+```
+
 ## executeTableTdSlashType
 
 Feature: Table td slash type
@@ -602,15 +710,15 @@ instance.command.executeTableAutoFitToPage()
 
 ## executeImage
 
-Feature: Insert a picture
+Feature: Insert a picture. Omit `width` and `height` to insert at the picture's natural size
 
 Usage:
 
 ```javascript
 instance.command.executeImage({
   id?: string;
-  width: number;
-  height: number;
+  width?: number;
+  height?: number;
   value: string;
   imgDisplay?: ImageDisplay;
 })
@@ -822,6 +930,16 @@ Usage:
 
 ```javascript
 instance.command.executePageMode(pageMode: PageMode)
+```
+
+## executePageLayout
+
+Feature: Set single-page or multiple-page layout. The default is single page. Multiple-page layout only applies in pagination mode, arranges pages to fit the container width, and does not change document pagination.
+
+Usage:
+
+```javascript
+instance.command.executePageLayout(pageLayout: PageLayout)
 ```
 
 ## executePageScale
@@ -1066,6 +1184,16 @@ instance.command.executeSetZone(zone: EditorZone)
 
 Control-related commands have moved to [Control-Commands](./control/command.md); validation commands to [Control-Validation](./control/validate.md).
 
+## executeSetBackend
+
+Feature: Switch the rendering backend while preserving the current document and Editor instance
+
+Usage:
+
+```javascript
+instance.command.executeSetBackend(BackendType.SVG)
+```
+
 ## executeUpdateOptions
 
 Feature: Update options
@@ -1144,6 +1272,204 @@ Usage:
 
 ```javascript
 instance.command.executeLocationArea(areaId: string, options?: ILocationAreaOption)
+```
+
+## executeInsertFootnote
+
+Feature: Insert a footnote at the current caret in the main body. Returns the footnote ID, or `null` when insertion is unavailable.
+
+Usage:
+
+```javascript
+const footnoteId = instance.command.executeInsertFootnote({
+  id?: string,
+  value: IElement[]
+})
+```
+
+## executeSetFootnoteValue
+
+Feature: Update footnote content by footnote ID.
+
+Usage:
+
+```javascript
+instance.command.executeSetFootnoteValue({
+  id: string,
+  value: IElement[]
+})
+```
+
+## executeLocationFootnote
+
+Feature: Locate the end of the footnote content. Use `position: LocationPosition.BEFORE` to locate its reference in the main body. Ctrl/Cmd-clicking either side also navigates between them.
+
+Usage:
+
+```javascript
+instance.command.executeLocationFootnote(
+  footnoteId: string,
+  options?: ILocationFootnoteOption
+)
+```
+
+## executeInsertTextBox
+
+Feature: Insert a text box at the current body cursor and locate the end of its content. Returns the text box ID, or `null` when insertion fails.
+
+Usage:
+
+```javascript
+const textBoxId = instance.command.executeInsertTextBox({
+  id?: string,
+  x?: number, // Relative to the top-left of the cursor page, defaults to below the cursor row
+  y?: number,
+  width?: number,
+  height?: number,
+  padding?: IPadding,
+  borderColor?: string,
+  borderWidth?: number,
+  backgroundColor?: string,
+  value?: IElement[] // Initial content
+})
+```
+
+## executeSetTextBoxValue
+
+Feature: Update the content of a text box by its ID.
+
+Usage:
+
+```javascript
+instance.command.executeSetTextBoxValue({
+  id: string,
+  value: IElement[]
+})
+```
+
+## executeSetTextBoxProperties
+
+Feature: Update the position, size and style of a text box by its ID.
+
+Usage:
+
+```javascript
+instance.command.executeSetTextBoxProperties({
+  id: string,
+  x?: number,
+  y?: number,
+  width?: number,
+  height?: number,
+  padding?: IPadding,
+  borderColor?: string,
+  borderWidth?: number,
+  backgroundColor?: string
+})
+```
+
+## executeLocationTextBox
+
+Feature: Locate the end of the text box content. Set `isSelectObject: true` to select the text box itself.
+
+Usage:
+
+```javascript
+instance.command.executeLocationTextBox(
+  textBoxId: string,
+  options?: ILocationTextBoxOption
+)
+```
+
+## executeDeleteTextBox
+
+Feature: delete the current text box
+
+Usage:
+
+```javascript
+instance.command.executeDeleteTextBox()
+```
+
+## executeInsertShape
+
+Feature: Insert a built-in or registered custom shape and select it. Returns the shape ID, or `null` when insertion fails.
+
+```javascript
+const shapeId = instance.command.executeInsertShape({
+  id?: string,
+  type: ShapeType.RECT, // Or a custom shape type
+  x?: number, // Relative to the top-left of its page
+  y?: number,
+  width?: number,
+  height?: number,
+  rotation?: number,
+  fillColor?: string,
+  strokeColor?: string,
+  strokeWidth?: number,
+  dashArray?: number[],
+  opacity?: number,
+  fillOpacity?: number,
+  strokeOpacity?: number,
+  flipHorizontal?: boolean,
+  flipVertical?: boolean,
+  text?: string,
+  textColor?: string,
+  fontSize?: number,
+  properties?: Record<string, unknown> // Serialized custom path parameters
+})
+```
+
+Register custom shapes with `instance.register.shapeList` first. Draw functions must not be stored in `properties` or document data.
+
+## executeStartShape
+
+Feature: Enter drag-to-draw shape mode and return whether it was started successfully.
+
+```javascript
+const isStarted = instance.command.executeStartShape(ShapeType.RECT)
+```
+
+## executeSetShapeProperties
+
+Feature: Update the type, position, size, style, text, or custom path parameters of a shape by its ID.
+
+```javascript
+instance.command.executeSetShapeProperties({
+  id: shapeId,
+  fillColor: '#dbeafe',
+  strokeColor: '#2b6cb0',
+  strokeWidth: 2,
+  rotation: 45,
+  properties: { cut: 20 }
+})
+```
+
+## executeLocationShape
+
+Feature: Locate a shape. The shape object is selected by default. Set `isSelectObject: false` to edit its text.
+
+```javascript
+instance.command.executeLocationShape(shapeId, {
+  isSelectObject: true
+})
+```
+
+## executeDeleteShape
+
+Feature: Delete the currently selected shape.
+
+```javascript
+instance.command.executeDeleteShape()
+```
+
+## executeChangeShapeDisplay
+
+Feature: Change the shape display mode. When switching to a float mode, the current anchor position is used as the floating start position.
+
+Usage:
+
+```javascript
+instance.command.executeChangeShapeDisplay(element: IElement, display: ImageDisplay)
 ```
 
 ## executeClearGraffiti

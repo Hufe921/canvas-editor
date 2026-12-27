@@ -1,7 +1,7 @@
 import './assets/css/index.css'
 import { version } from '../../package.json'
 import { IEditorData, IEditorOption, IEditorResult } from './interface/Editor'
-import { IElement } from './interface/Element'
+import { IElement, ITabStop } from './interface/Element'
 import { Draw } from './core/draw/Draw'
 import { Command } from './core/command/Command'
 import { CommandAdapt } from './core/command/CommandAdapt'
@@ -9,6 +9,7 @@ import { Listener } from './core/listener/Listener'
 import { RowFlex } from './dataset/enum/Row'
 import {
   FlexDirection,
+  CheckboxMarkType,
   ImageDisplay,
   LocationPosition,
   SurroundPosition
@@ -22,9 +23,11 @@ import {
   IRegisterContextMenu
 } from './interface/contextmenu/ContextMenu'
 import {
+  BackendType,
   EditorComponent,
   EditorZone,
   EditorMode,
+  PageLayout,
   PageMode,
   PaperDirection,
   WordBreak,
@@ -46,10 +49,16 @@ import { MacroType } from './dataset/enum/Macro'
 import { IBlock } from './interface/Block'
 import { ILang } from './interface/i18n/I18n'
 import { VerticalAlign } from './dataset/enum/VerticalAlign'
-import { TableBorder, TdBorder, TdSlash } from './dataset/enum/table/Table'
+import {
+  TableBorder,
+  TableDisplay,
+  TdBorder,
+  TdSlash
+} from './dataset/enum/table/Table'
 import { MaxHeightRatio, NumberType } from './dataset/enum/Common'
 import { TitleLevel } from './dataset/enum/Title'
 import { ListStyle, ListType } from './dataset/enum/List'
+import { TabStopLeader, TabStopType } from './dataset/enum/TabStop'
 import { ICatalog, ICatalogItem } from './interface/Catalog'
 import { Plugin } from './core/plugin/Plugin'
 import { UsePlugin } from './interface/Plugin'
@@ -61,6 +70,7 @@ import { Override } from './core/override/Override'
 import { LETTER_CLASS } from './dataset/constant/Common'
 import { INTERNAL_CONTEXT_MENU_KEY } from './dataset/constant/ContextMenu'
 import { IRange, RangeRect } from './interface/Range'
+import { IInsertTableOption } from './interface/table/Table'
 import { deepClone, splitText } from './utils'
 import {
   createDomFromElementList,
@@ -77,6 +87,10 @@ import { IBadge } from './interface/Badge'
 import { WatermarkType, WatermarkLayer } from './dataset/enum/Watermark'
 import { INTERNAL_SHORTCUT_KEY } from './dataset/constant/Shortcut'
 import { IGraffitiData } from './interface/Graffiti'
+import { TextDirection } from './dataset/enum/TextDirection'
+import { ShapeCategory, ShapeType } from './dataset/enum/Shape'
+import { SHAPE_CATALOG } from './dataset/constant/Shape'
+import { getShapePathData } from './core/draw/particle/shape/ShapePath'
 
 export default class Editor {
   public command: Command
@@ -155,7 +169,8 @@ export default class Editor {
     this.register = new Register({
       contextMenu,
       shortcut,
-      i18n: draw.getI18n()
+      i18n: draw.getI18n(),
+      shape: draw.getShape()
     })
     // 注册销毁方法
     this.destroy = () => {
@@ -175,7 +190,8 @@ export {
   splitText,
   createDomFromElementList,
   getElementListByHTML,
-  getTextFromElementList
+  getTextFromElementList,
+  getShapePathData
 }
 
 // 对外常量
@@ -184,7 +200,8 @@ export {
   LETTER_CLASS,
   INTERNAL_CONTEXT_MENU_KEY,
   INTERNAL_SHORTCUT_KEY,
-  EDITOR_CLIPBOARD
+  EDITOR_CLIPBOARD,
+  SHAPE_CATALOG
 }
 
 // 对外枚举
@@ -197,8 +214,10 @@ export {
   ElementType,
   ControlType,
   EditorComponent,
+  PageLayout,
   PageMode,
   RenderMode,
+  BackendType,
   ImageDisplay,
   Command,
   KeyMap,
@@ -206,6 +225,7 @@ export {
   MacroType,
   PaperDirection,
   TableBorder,
+  TableDisplay,
   TdBorder,
   TdSlash,
   MaxHeightRatio,
@@ -213,6 +233,8 @@ export {
   TitleLevel,
   ListType,
   ListStyle,
+  TabStopType,
+  TabStopLeader,
   WordBreak,
   ControlIndentation,
   ControlComponent,
@@ -225,13 +247,25 @@ export {
   AreaMode,
   ControlState,
   FlexDirection,
+  CheckboxMarkType,
   WatermarkType,
-  WatermarkLayer
+  WatermarkLayer,
+  TextDirection,
+  ShapeType,
+  ShapeCategory
 }
+
+export type {
+  IControlConditionRule,
+  IControlEffect,
+  RuleContext,
+  RuleContextValue
+} from './interface/Control'
 
 // 对外类型
 export type {
   IElement,
+  ITabStop,
   IEditorData,
   IEditorOption,
   IEditorResult,
@@ -247,5 +281,6 @@ export type {
   IRangeStyle,
   RangeRect,
   IBadge,
+  IInsertTableOption,
   IGetElementListByHTMLOption
 }

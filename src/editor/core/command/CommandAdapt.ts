@@ -19,8 +19,10 @@ import {
 } from '../../dataset/enum/Common'
 import { ControlComponent, ControlType } from '../../dataset/enum/Control'
 import {
+  BackendType,
   EditorMode,
   EditorZone,
+  PageLayout,
   PageMode,
   PaperDirection
 } from '../../dataset/enum/Editor'
@@ -29,7 +31,15 @@ import { ElementStyleKey } from '../../dataset/enum/ElementStyle'
 import { ListStyle, ListType } from '../../dataset/enum/List'
 import { MoveDirection } from '../../dataset/enum/Observer'
 import { RowFlex } from '../../dataset/enum/Row'
-import { TableBorder, TdBorder, TdSlash } from '../../dataset/enum/table/Table'
+import { TextDirection } from '../../dataset/enum/TextDirection'
+import { getVisualRangeRects } from '../bidi/resolver/BidiGeometry'
+import { getBidiCaretX } from '../bidi/resolver/BidiCaret'
+import {
+  TableBorder,
+  TableDisplay,
+  TdBorder,
+  TdSlash
+} from '../../dataset/enum/table/Table'
 import { TitleLevel } from '../../dataset/enum/Title'
 import { VerticalAlign } from '../../dataset/enum/VerticalAlign'
 import { ICatalog } from '../../interface/Catalog'
@@ -41,6 +51,7 @@ import {
   IGetControlValueResult,
   ILocationControlOption,
   IRemoveControlOption,
+  RuleContext,
   ISetControlExtensionOption,
   ISetControlHighlightOption,
   ISetControlProperties,
@@ -76,6 +87,7 @@ import {
   IImageCaption,
   IImageCrop,
   IInsertElementListOption,
+  ITabStop,
   IUpdateElementByIdOption
 } from '../../interface/Element'
 import {
@@ -100,6 +112,7 @@ import {
 } from '../../interface/Search'
 import type { ISpellcheckRange } from '../../interface/Spellcheck'
 import { ITextDecoration } from '../../interface/Text'
+import { IInsertTableOption } from '../../interface/table/Table'
 import {
   IGetTitleValueOption,
   IGetTitleValueResult
@@ -111,7 +124,8 @@ import {
   downloadFile,
   getUUID,
   isNumber,
-  isObjectEqual
+  isObjectEqual,
+  loadImageSize
 } from '../../utils'
 import { getParagraphNo } from '../../utils/paragraph'
 import {
@@ -130,14 +144,16 @@ import {
   pickSurroundElementList
 } from '../../utils/element'
 import { mergeOption } from '../../utils/option'
-import { print } from '../../utils/print'
+import { print, printSvg } from '../../utils/print'
 import { compareElementList } from '../../utils/diff'
+import { getTableVisualLeftTop } from '../../utils/table'
 import { Control } from '../draw/control/Control'
 import { Draw } from '../draw/Draw'
 import { INavigateInfo, Search } from '../draw/interactive/Search'
 import { TableOperate } from '../draw/particle/table/TableOperate'
 import { CanvasEvent } from '../event/CanvasEvent'
 import { pasteByApi } from '../event/handlers/paste'
+import { getPagePointer } from '../event/pagePointer'
 import { HistoryManager } from '../history/HistoryManager'
 import { I18n } from '../i18n/I18n'
 import { Position } from '../position/Position'
@@ -157,6 +173,25 @@ import { IAreaBadge, IBadge } from '../../interface/Badge'
 import { IRichtextOption } from '../../interface/Command'
 import { WatermarkType } from '../../dataset/enum/Watermark'
 import { IPrintOption } from '@/editor/interface/Print'
+import {
+  IGetFootnoteValueOption,
+  IInsertFootnoteOption,
+  ILocationFootnoteOption,
+  ISetFootnoteValueOption
+} from '../../interface/Footnote'
+import {
+  IGetTextBoxValueOption,
+  IInsertTextBoxOption,
+  ILocationTextBoxOption,
+  ISetTextBoxPropertiesOption,
+  ISetTextBoxValueOption
+} from '../../interface/TextBox'
+import {
+  IInsertShapeOption,
+  ILocationShapeOption,
+  ISetShapePropertiesOption
+} from '../../interface/Shape'
+import { ShapeType } from '../../dataset/enum/Shape'
 
 export class CommandAdapt {
   private draw: Draw
@@ -609,7 +644,7 @@ export class CommandAdapt {
       const elementList = this.draw.getElementList()
       const enterElement = elementList[endIndex]
       this.range.setDefaultStyle({
-        bold: enterElement.bold ? false : !this.range.getDefaultStyle()?.bold
+        bold: !(this.range.getDefaultStyle()?.bold ?? enterElement.bold)
       })
       if (enterElement?.value === ZERO) {
         enterElement.bold = !enterElement.bold
@@ -644,9 +679,7 @@ export class CommandAdapt {
       const elementList = this.draw.getElementList()
       const enterElement = elementList[endIndex]
       this.range.setDefaultStyle({
-        italic: enterElement.italic
-          ? false
-          : !this.range.getDefaultStyle()?.italic
+        italic: !(this.range.getDefaultStyle()?.italic ?? enterElement.italic)
       })
       if (enterElement?.value === ZERO) {
         enterElement.italic = !enterElement.italic
@@ -701,9 +734,9 @@ export class CommandAdapt {
       const elementList = this.draw.getElementList()
       const enterElement = elementList[endIndex]
       this.range.setDefaultStyle({
-        underline: enterElement?.underline
-          ? false
-          : !this.range.getDefaultStyle()?.underline
+        underline: !(
+          this.range.getDefaultStyle()?.underline ?? enterElement?.underline
+        )
       })
       if (enterElement?.value === ZERO) {
         enterElement.underline = !enterElement.underline
@@ -741,9 +774,9 @@ export class CommandAdapt {
       const elementList = this.draw.getElementList()
       const enterElement = elementList[endIndex]
       this.range.setDefaultStyle({
-        strikeout: enterElement.strikeout
-          ? false
-          : !this.range.getDefaultStyle()?.strikeout
+        strikeout: !(
+          this.range.getDefaultStyle()?.strikeout ?? enterElement.strikeout
+        )
       })
       if (enterElement?.value === ZERO) {
         enterElement.strikeout = !enterElement.strikeout
@@ -930,20 +963,21 @@ export class CommandAdapt {
     changeElementList.forEach(el => {
       if (!el.type && el.value === ZERO) return
       if (payload) {
-        el.level = payload
-        el.titleId = titleId
+        this.draw.setElementProperty(el, { level: payload, titleId })
         if (isTextLikeElement(el)) {
-          el.size = titleOptions[titleSizeMapping[payload]]
-          el.bold = true
+          this.draw.setElementProperty(el, {
+            size: titleOptions[titleSizeMapping[payload]],
+            bold: true
+          })
         }
       } else {
-        if (el.titleId) {
-          delete el.titleId
-          delete el.title
-          delete el.level
-          delete el.size
-          delete el.bold
-        }
+        this.draw.deleteElementProperty(el, [
+          'titleId',
+          'title',
+          'level',
+          'size',
+          'bold'
+        ])
       }
     })
     // 光标定位
@@ -965,13 +999,28 @@ export class CommandAdapt {
     if (!~startIndex && !~endIndex) return
     const paragraphElementList = this.range.getRangeParagraphElementList()
     if (!paragraphElementList) return
-    paragraphElementList.forEach(element => {
-      element.rowFlex = payload
-    })
+    this.draw.setElementProperty(paragraphElementList, { rowFlex: payload })
     // 光标定位
     const isSetCursor = startIndex === endIndex
     const curIndex = isSetCursor ? endIndex : startIndex
     this.draw.render({ curIndex, isSetCursor })
+  }
+
+  public direction(payload: TextDirection) {
+    const isReadonly = this.draw.isReadonly()
+    if (isReadonly) return
+    const { startIndex, endIndex } = this.range.getRange()
+    if (!~startIndex && !~endIndex) return
+    const paragraphElementList = this.range.getRangeParagraphElementList()
+    if (!paragraphElementList) return
+    this.draw.setElementProperty(paragraphElementList, { direction: payload })
+    const isSetCursor = startIndex === endIndex
+    const curIndex = isSetCursor ? endIndex : startIndex
+    this.draw.render({ curIndex, isSetCursor })
+  }
+
+  public getDirection(): TextDirection {
+    return this.range.getDirection()
   }
 
   public rowMargin(payload: number) {
@@ -981,8 +1030,22 @@ export class CommandAdapt {
     if (!~startIndex && !~endIndex) return
     const paragraphElementList = this.range.getRangeParagraphElementList()
     if (!paragraphElementList) return
+    this.draw.setElementProperty(paragraphElementList, { rowMargin: payload })
+    // 光标定位
+    const isSetCursor = startIndex === endIndex
+    const curIndex = isSetCursor ? endIndex : startIndex
+    this.draw.render({ curIndex, isSetCursor })
+  }
+
+  public spacingBefore(payload: number) {
+    const isReadonly = this.draw.isReadonly()
+    if (isReadonly) return
+    const { startIndex, endIndex } = this.range.getRange()
+    if (!~startIndex && !~endIndex) return
+    const paragraphElementList = this.range.getRangeParagraphElementList()
+    if (!paragraphElementList) return
     paragraphElementList.forEach(element => {
-      element.rowMargin = payload
+      element.spacingBefore = payload
     })
     // 光标定位
     const isSetCursor = startIndex === endIndex
@@ -990,12 +1053,102 @@ export class CommandAdapt {
     this.draw.render({ curIndex, isSetCursor })
   }
 
-  public insertTable(row: number, col: number) {
+  public spacingAfter(payload: number) {
+    const isReadonly = this.draw.isReadonly()
+    if (isReadonly) return
+    const { startIndex, endIndex } = this.range.getRange()
+    if (!~startIndex && !~endIndex) return
+    const paragraphElementList = this.range.getRangeParagraphElementList()
+    if (!paragraphElementList) return
+    paragraphElementList.forEach(element => {
+      element.spacingAfter = payload
+    })
+    // 光标定位
+    const isSetCursor = startIndex === endIndex
+    const curIndex = isSetCursor ? endIndex : startIndex
+    this.draw.render({ curIndex, isSetCursor })
+  }
+
+  public indentLeft(payload: number) {
+    const isReadonly = this.draw.isReadonly()
+    if (isReadonly) return
+    const { startIndex, endIndex } = this.range.getRange()
+    if (!~startIndex && !~endIndex) return
+    const paragraphElementList = this.range.getRangeParagraphElementList()
+    if (!paragraphElementList) return
+    paragraphElementList.forEach(element => {
+      element.indentLeft = payload
+    })
+    // 光标定位
+    const isSetCursor = startIndex === endIndex
+    const curIndex = isSetCursor ? endIndex : startIndex
+    this.draw.render({ curIndex, isSetCursor })
+  }
+
+  public indentRight(payload: number) {
+    const isReadonly = this.draw.isReadonly()
+    if (isReadonly) return
+    const { startIndex, endIndex } = this.range.getRange()
+    if (!~startIndex && !~endIndex) return
+    const paragraphElementList = this.range.getRangeParagraphElementList()
+    if (!paragraphElementList) return
+    paragraphElementList.forEach(element => {
+      element.indentRight = payload
+    })
+    // 光标定位
+    const isSetCursor = startIndex === endIndex
+    const curIndex = isSetCursor ? endIndex : startIndex
+    this.draw.render({ curIndex, isSetCursor })
+  }
+
+  public indentFirstLine(payload: number) {
+    const isReadonly = this.draw.isReadonly()
+    if (isReadonly) return
+    const { startIndex, endIndex } = this.range.getRange()
+    if (!~startIndex && !~endIndex) return
+    const paragraphElementList = this.range.getRangeParagraphElementList()
+    if (!paragraphElementList) return
+    paragraphElementList.forEach(element => {
+      element.indentFirstLine = payload
+    })
+    // 光标定位
+    const isSetCursor = startIndex === endIndex
+    const curIndex = isSetCursor ? endIndex : startIndex
+    this.draw.render({ curIndex, isSetCursor })
+  }
+
+  public setTabStops(payload: ITabStop[]) {
+    const isReadonly = this.draw.isReadonly()
+    if (isReadonly) return
+    const { startIndex, endIndex } = this.range.getRange()
+    if (!~startIndex && !~endIndex) return
+    const paragraphElementList = this.range.getRangeParagraphElementList()
+    if (!paragraphElementList) return
+    // 位点按位置有序；空数组清除属性。各元素独立拷贝，避免段间共享引用
+    const stops = [...payload].sort((a, b) => a.position - b.position)
+    paragraphElementList.forEach(element => {
+      element.tabStops = stops.length
+        ? stops.map(stop => ({ ...stop }))
+        : undefined
+    })
+    // 光标定位
+    const isSetCursor = startIndex === endIndex
+    const curIndex = isSetCursor ? endIndex : startIndex
+    this.draw.render({ curIndex, isSetCursor })
+  }
+
+  public insertTable(row: number, col: number, options?: IInsertTableOption) {
     const isDisabled = this.draw.isReadonly() || this.draw.isDisabled()
     if (isDisabled) return
     const activeControl = this.control.getIsRangeWithinControl()
     if (activeControl) return
-    this.tableOperate.insertTable(row, col)
+    this.tableOperate.insertTable(row, col, options)
+  }
+
+  public changeTableDisplay(tableDisplay: TableDisplay) {
+    const isReadonly = this.draw.isReadonly()
+    if (isReadonly) return
+    this.tableOperate.changeTableDisplay(tableDisplay)
   }
 
   public insertTableTopRow() {
@@ -1086,6 +1239,18 @@ export class CommandAdapt {
     const isReadonly = this.draw.isReadonly()
     if (isReadonly) return
     this.tableOperate.tableTdBorderType(payload)
+  }
+
+  public tableTdBorderColor(payload: string) {
+    const isReadonly = this.draw.isReadonly()
+    if (isReadonly) return
+    this.tableOperate.tableTdBorderColor(payload)
+  }
+
+  public tableTdBorderWidth(payload: number) {
+    const isReadonly = this.draw.isReadonly()
+    if (isReadonly) return
+    this.tableOperate.tableTdBorderWidth(payload)
   }
 
   public tableTdSlashType(payload: TdSlash) {
@@ -1364,13 +1529,19 @@ export class CommandAdapt {
     const { startIndex, endIndex } = this.range.getRange()
     if (!~startIndex && !~endIndex) return null
     const imageId = payload.id || getUUID()
-    this.insertElementList([
-      {
-        ...payload,
-        id: imageId,
-        type: ElementType.IMAGE
-      }
-    ])
+    const imageElement: IElement = {
+      ...payload,
+      id: imageId,
+      type: ElementType.IMAGE
+    }
+    if (payload.width && payload.height) {
+      this.insertElementList([imageElement])
+      return imageId
+    }
+    // 缺宽高时先加载原始尺寸再插入
+    loadImageSize(imageElement).then(() =>
+      this.insertElementList([imageElement])
+    )
     return imageId
   }
 
@@ -1455,22 +1626,31 @@ export class CommandAdapt {
     }
     const { scale, printPixelRatio, paperDirection, width, height } =
       this.options
-    if (scale !== 1) {
-      this.draw.setPageScale(1)
-    }
-    const base64List = await this.draw.getDataURL({
-      pixelRatio: printPixelRatio,
-      mode: EditorMode.PRINT
-    })
-    await print(base64List, {
-      width,
-      height,
-      direction: paperDirection,
-      pageDirections: this.draw.getPageDirectionList(),
-      iframeInfoList: this.draw.getBlockParticle().pickIframeInfo()
-    })
-    if (scale !== 1) {
-      this.draw.setPageScale(scale)
+    try {
+      if (scale !== 1) {
+        this.draw.setPageScale(1)
+      }
+      const printOptions = {
+        width,
+        height,
+        direction: paperDirection,
+        pageDirections: this.draw.getPageDirectionList(),
+        iframeInfoList: this.draw.getBlockParticle().pickIframeInfo()
+      }
+      if (this.options.backend === BackendType.SVG) {
+        const pageList = await this.draw.getSvgPageList(EditorMode.PRINT)
+        await printSvg(pageList, printOptions)
+      } else {
+        const base64List = await this.draw.getDataURL({
+          pixelRatio: printPixelRatio,
+          mode: EditorMode.PRINT
+        })
+        await print(base64List, printOptions)
+      }
+    } finally {
+      if (scale !== 1) {
+        this.draw.setPageScale(scale)
+      }
     }
   }
 
@@ -1534,7 +1714,13 @@ export class CommandAdapt {
       const tablePosition = positionContext.isTable
         ? this.position.getOriginalPositionList()[positionContext.index!]
         : null
-      const tableLeftTop = tablePosition?.coordinate.leftTop
+      // 表格内坐标相对表格可视原点（非独占行表格不贴行顶）
+      const tableLeftTop = tablePosition
+        ? getTableVisualLeftTop(
+            this.draw.getOriginalElementList()[positionContext.index!],
+            tablePosition
+          )
+        : null
       element.imgFloatPosition = {
         pageNo,
         x: tableLeftTop ? leftTop[0] - tableLeftTop[0] : leftTop[0],
@@ -1664,6 +1850,61 @@ export class CommandAdapt {
     return this.range.toString()
   }
 
+  // 查询指定选区的渲染矩形，不改变当前光标与选区
+  public getRangeRects(range: IRange): RangeRect[] {
+    const { startIndex, endIndex } = range
+    const positionList = this.position.getPositionListByRange(range)
+    if (
+      !positionList.length ||
+      startIndex < -1 ||
+      endIndex < startIndex ||
+      endIndex >= positionList.length
+    ) {
+      return []
+    }
+    if (startIndex === endIndex) {
+      const position = positionList[endIndex] || positionList[0]
+      const {
+        coordinate: { leftTop, rightTop },
+        pageNo,
+        lineHeight
+      } = position
+      const pageOffset = this.draw.getPageOffset(pageNo, true)
+      const x =
+        endIndex < 0
+          ? leftTop[0]
+          : position.bidiLevel === undefined
+            ? rightTop[0]
+            : getBidiCaretX(
+                position,
+                range.bidiAffinity,
+                positionList[endIndex + 1]
+              )
+      return [
+        {
+          x: x + pageOffset.x,
+          y: leftTop[1] + pageOffset.y,
+          width: 0,
+          height: lineHeight
+        }
+      ]
+    }
+    const selectionPositionList = positionList.slice(
+      startIndex + 1,
+      endIndex + 1
+    )
+    return getVisualRangeRects(selectionPositionList).map(rect => {
+      const { x, y, width, height, pageNo } = rect
+      const pageOffset = this.draw.getPageOffset(pageNo, true)
+      return {
+        x: x + pageOffset.x,
+        y: y + pageOffset.y,
+        width,
+        height
+      }
+    })
+  }
+
   public getRangeContext(): RangeContext | null {
     const range = this.range.getRange()
     const { startIndex, endIndex } = range
@@ -1718,59 +1959,8 @@ export class CommandAdapt {
           : endPosition.index! - endRow.startIndex + 1
     }
 
-    // 坐标信息（相对编辑器书写区）
-    const rangeRects: RangeRect[] = []
-    const selectionPositionList = this.position.getSelectionPositionList()
-    if (selectionPositionList) {
-      // 起始信息及x坐标
-      let currentRowNo: number | null = null
-      let currentX = 0
-      let rangeRect: RangeRect | null = null
-      for (let p = 0; p < selectionPositionList.length; p++) {
-        const {
-          rowNo,
-          pageNo,
-          coordinate: { leftTop, rightTop },
-          lineHeight
-        } = selectionPositionList[p]
-        const pageOffset = this.draw.getPageOffset(pageNo, true)
-        // 起始行变化追加选区信息
-        if (currentRowNo === null || currentRowNo !== rowNo) {
-          if (rangeRect) {
-            rangeRects.push(rangeRect)
-          }
-          rangeRect = {
-            x: leftTop[0] + pageOffset.x,
-            y: leftTop[1] + pageOffset.y,
-            width: rightTop[0] - leftTop[0],
-            height: lineHeight
-          }
-          currentRowNo = rowNo
-          currentX = leftTop[0]
-        } else {
-          rangeRect!.width = rightTop[0] - currentX
-        }
-        // 最后一个元素结束追加选区信息
-        if (p === selectionPositionList.length - 1 && rangeRect) {
-          rangeRects.push(rangeRect)
-        }
-      }
-    } else {
-      const positionList = this.position.getPositionList()
-      const position = positionList[endIndex]
-      const {
-        coordinate: { rightTop },
-        pageNo,
-        lineHeight
-      } = position
-      const pageOffset = this.draw.getPageOffset(pageNo, true)
-      rangeRects.push({
-        x: rightTop[0] + pageOffset.x,
-        y: rightTop[1] + pageOffset.y,
-        width: 0,
-        height: lineHeight
-      })
-    }
+    // 坐标信息（相对编辑器书写区），与公共查询共用视觉选区算法
+    const rangeRects: RangeRect[] = this.getRangeRects(range)
     // 区域信息
     const zone = this.draw.getZone().getZone()
     // 表格信息
@@ -1907,6 +2097,10 @@ export class CommandAdapt {
 
   public pageMode(payload: PageMode) {
     this.draw.setPageMode(payload)
+  }
+
+  public pageLayout(payload: PageLayout) {
+    this.draw.setPageLayout(payload)
   }
 
   public setColumns(config: IColumnOption | null) {
@@ -2079,7 +2273,8 @@ export class CommandAdapt {
       if (
         oldElement.type === ElementType.BLOCK ||
         oldElement.type === ElementType.IMAGE ||
-        oldElement.type === ElementType.LATEX
+        oldElement.type === ElementType.LATEX ||
+        oldElement.type === ElementType.SHAPE
       ) {
         elementList[index] = {
           ...oldElement,
@@ -2558,6 +2753,10 @@ export class CommandAdapt {
     this.draw.getControl().setPropertiesListById(payload)
   }
 
+  public updateRuleContext(payload: RuleContext) {
+    this.draw.getCascadeManager().updateRuleContext(payload)
+  }
+
   public validate(payload?: IValidateOption): IControlValidateResult[] {
     return this.draw.getValidate().execute(payload)
   }
@@ -2571,6 +2770,10 @@ export class CommandAdapt {
     this.draw.render({
       isSubmitHistory: false
     })
+  }
+
+  public setBackend(payload: BackendType): void {
+    this.draw.setBackend(payload)
   }
 
   public updateOptions(payload: IUpdateOption) {
@@ -2811,14 +3014,13 @@ export class CommandAdapt {
     evt: MouseEvent,
     options: IPositionContextByEventOption = {}
   ): IPositionContextByEventResult | null {
-    const pageIndex = (<HTMLElement>evt.target)?.dataset.index
-    if (!pageIndex) return null
+    const pointer = getPagePointer(evt, this.draw.getPageContainer())
+    if (!pointer) return null
     const { isMustDirectHit = true } = options
-    const pageNo = Number(pageIndex)
     const positionContext = this.position.getPositionByXY({
-      x: evt.offsetX,
-      y: evt.offsetY,
-      pageNo
+      x: pointer.x,
+      y: pointer.y,
+      pageNo: pointer.pageNo
     })
     const {
       isDirectHit,
@@ -2872,7 +3074,7 @@ export class CommandAdapt {
       }
     }
     return {
-      pageNo,
+      pageNo: pointer.pageNo,
       element,
       rangeRect,
       tableInfo
@@ -2946,6 +3148,84 @@ export class CommandAdapt {
 
   public insertArea(payload: IInsertAreaOption) {
     return this.draw.getArea().insertArea(payload)
+  }
+
+  public insertFootnote(payload: IInsertFootnoteOption) {
+    return this.draw.getFootnote().insertFootnote(payload)
+  }
+
+  public setFootnoteValue(payload: ISetFootnoteValueOption) {
+    return this.draw.getFootnote().setFootnoteValue(payload)
+  }
+
+  public getFootnoteValue(payload: IGetFootnoteValueOption) {
+    return this.draw.getFootnote().getFootnoteValue(payload)
+  }
+
+  public locationFootnote(id: string, options?: ILocationFootnoteOption) {
+    return this.draw.getFootnote().locationFootnote(id, options)
+  }
+
+  public insertTextBox(payload: IInsertTextBoxOption = {}) {
+    return this.draw.getTextBox().insertTextBox(payload)
+  }
+
+  public setTextBoxValue(payload: ISetTextBoxValueOption) {
+    this.draw.getTextBox().setTextBoxValue(payload)
+  }
+
+  public getTextBoxValue(payload: IGetTextBoxValueOption) {
+    return this.draw.getTextBox().getTextBoxValue(payload)
+  }
+
+  public setTextBoxProperties(payload: ISetTextBoxPropertiesOption) {
+    this.draw.getTextBox().setTextBoxProperties(payload)
+  }
+
+  public locationTextBox(id: string, options?: ILocationTextBoxOption) {
+    this.draw.getTextBox().locationTextBox(id, options)
+  }
+
+  public deleteTextBox() {
+    this.draw.getTextBox().deleteTextBox()
+  }
+
+  public insertShape(payload: IInsertShapeOption) {
+    return this.draw.getShape().insertShape(payload)
+  }
+
+  public startShape(type: ShapeType | string) {
+    return this.draw.getShape().startShape(type)
+  }
+
+  public setShapeProperties(payload: ISetShapePropertiesOption) {
+    this.draw.getShape().setShapeProperties(payload)
+  }
+
+  public locationShape(id: string, options?: ILocationShapeOption) {
+    this.draw.getShape().locationShape(id, options)
+  }
+
+  public deleteShape() {
+    this.draw.getShape().deleteShape()
+  }
+
+  public changeShapeDisplay(element: IElement, display: ImageDisplay) {
+    if (element.shapeDisplay === display) return
+    element.shapeDisplay = display
+    // 切换为浮动模式时，以锚点当前位置作为浮动起点
+    if (
+      display === ImageDisplay.FLOAT_TOP ||
+      display === ImageDisplay.FLOAT_BOTTOM
+    ) {
+      const { scale } = this.options
+      const index = this.draw.getOriginalElementList().indexOf(element)
+      const position = this.position.getOriginalPositionList()[index]
+      const [x, y] = position?.coordinate.leftTop || [0, 0]
+      element.shape!.x = x / scale
+      element.shape!.y = (y + (position?.ascent || 0)) / scale
+    }
+    this.draw.render({ isSetCursor: false })
   }
 
   public setAreaValue(payload: ISetAreaValueOption) {

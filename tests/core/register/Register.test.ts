@@ -11,6 +11,29 @@ describe('Register', () => {
     expect(typeof ctx.editor.register.contextMenuList).toBe('function')
     expect(typeof ctx.editor.register.shortcutList).toBe('function')
     expect(typeof ctx.editor.register.langMap).toBe('function')
+    expect(typeof ctx.editor.register.shapeList).toBe('function')
+  })
+
+  it('register.shapeList 注册后可插入自定义形状', () => {
+    ctx = createTestEditor({ data: { main: [{ value: 'body' }] } })
+    ctx.editor.register.shapeList([
+      {
+        type: 'ticket',
+        name: '票券',
+        draw(shapeCtx, { x, y, width, height }) {
+          shapeCtx.rect(x, y, width, height)
+        }
+      }
+    ])
+    ctx.editor.command.executeSetRange(2, 2)
+    const id = ctx.editor.command.executeInsertShape({
+      type: 'ticket',
+      properties: { notch: 12 }
+    })
+    expect(id).toBeTruthy()
+    const element = ctx.editor.command.getRangeContext()?.startElement
+    expect(element?.shape?.type).toBe('ticket')
+    expect(element?.shape?.properties).toEqual({ notch: 12 })
   })
 
   it('register.langMap 注册新语言后生效', () => {

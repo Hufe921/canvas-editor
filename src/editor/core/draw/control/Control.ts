@@ -37,13 +37,14 @@ import {
   deepClone,
   isArray,
   isString,
+  loadImageSize,
   omitObject,
-  pickObject,
-  splitText
+  pickObject
 } from '../../../utils'
 import {
   formatElementContext,
   formatElementList,
+  getControlPlaceholderElementList,
   getNonHideElementIndex,
   isElementTraceDeleted,
   getOutermostOwner,
@@ -54,6 +55,7 @@ import {
 import { EventBus } from '../../event/eventbus/EventBus'
 import { Listener } from '../../listener/Listener'
 import { RangeManager } from '../../range/RangeManager'
+import type { IRenderContext } from '../../render/model/RenderContext'
 import { Draw } from '../Draw'
 import { CheckboxControl } from './checkbox/CheckboxControl'
 import { RadioControl } from './radio/RadioControl'
@@ -72,7 +74,14 @@ import {
 } from '../../../dataset/constant/Element'
 import { IRowElement } from '../../../interface/Row'
 import { RowFlex } from '../../../dataset/enum/Row'
-import { ZERO } from '../../../dataset/constant/Common'
+import {
+  formatNumberText,
+  formatNumberValueElementList,
+  getNumberFormat,
+  getNumberValueText,
+  parseNumberText,
+  PLAIN_NUMBER_FORMAT
+} from '../../../utils/numberFormat'
 
 interface IMoveCursorResult {
   newIndex: number
@@ -113,13 +122,10 @@ export class Control {
   }
 
   public computeHighlightList() {
-    const highlightList = this.controlSearch.getHighlightList()
-    if (highlightList.length) {
-      this.controlSearch.computeHighlightList()
-    }
+    this.controlSearch.computeHighlightList()
   }
 
-  public renderHighlightList(ctx: CanvasRenderingContext2D, pageNo: number) {
+  public renderHighlightList(ctx: IRenderContext, pageNo: number) {
     const highlightMatchResult = this.controlSearch.getHighlightMatchResult()
     if (highlightMatchResult.length) {
       this.controlSearch.renderHighlightList(ctx, pageNo)
@@ -1090,19 +1096,21 @@ export class Control {
     const startElement = elementList[startIndex]
     const control = startElement.control!
     if (!control.placeholder) return
-    const placeholderStrList = splitText(control.placeholder)
+    const placeholderList = getControlPlaceholderElementList(
+      control.placeholder
+    )
     // 优先使用默认控件样式
     const anchorElementStyleAttr = pickObject(startElement, CONTROL_STYLE_ATTR)
-    for (let p = 0; p < placeholderStrList.length; p++) {
-      const value = placeholderStrList[p]
+    for (let p = 0; p < placeholderList.length; p++) {
+      const placeholderElement = placeholderList[p]
       const newElement: IElement = {
         ...anchorElementStyleAttr,
-        value: value === '\n' ? ZERO : value,
+        color: this.controlOptions.placeholderColor,
+        ...placeholderElement,
         controlId: startElement.controlId,
-        type: ElementType.CONTROL,
+        type: placeholderElement.type || ElementType.CONTROL,
         control: startElement.control,
-        controlComponent: ControlComponent.PLACEHOLDER,
-        color: this.controlOptions.placeholderColor
+        controlComponent: ControlComponent.PLACEHOLDER
       }
       formatElementContext(elementList, [newElement], startIndex, {
         editorOptions: this.options
@@ -1245,10 +1253,14 @@ export class Control {
           type === ControlType.DATE ||
           type === ControlType.NUMBER
         ) {
+          // 数值控件配置了格式时 value 为标准数值（小数点为 .、无千分位），innerText 为显示文本
+          const numberFormat = getNumberFormat(element.control)
+          const numberText =
+            numberFormat && getNumberValueText(textControlValue, numberFormat)
           result.push({
             ...element.control,
             zone,
-            value: textControlValue || null,
+            value: numberText || textControlValue || null,
             innerText: textControlValue || null,
             elementList: zipElementList(textControlElementList)
           })
@@ -1297,6 +1309,31 @@ export class Control {
 
   public setValueListById(payload: ISetControlValueOption[]) {
     if (!payload.length) return
+    // 收集缺宽高的图片
+    const unsizedImageList: IElement[] = []
+    for (const payloadItem of payload) {
+      const { value } = payloadItem
+      if (!isArray(value)) continue
+      for (const element of value) {
+        if (
+          element.type === ElementType.IMAGE &&
+          (!element.width || !element.height)
+        ) {
+          unsizedImageList.push(element)
+        }
+      }
+    }
+    // 缺宽高的图片先并行加载原始尺寸，全部就绪后写入并统一渲染一次
+    if (unsizedImageList.length) {
+      Promise.all(unsizedImageList.map(loadImageSize)).then(() =>
+        this.applyValueList(payload)
+      )
+      return
+    }
+    this.applyValueList(payload)
+  }
+
+  private applyValueList(payload: ISetControlValueOption[]) {
     let isExistSet = false
     let isExistSubmitHistory = false
     // 设置值
@@ -1463,10 +1500,20 @@ export class Control {
             date.clearSelect(controlContext, controlRule)
           }
         } else if (type === ControlType.NUMBER) {
-          const formatValue = Array.isArray(value)
-            ? value
-            : value
-              ? [{ value }]
+          const numberFormat = getNumberFormat(element.control)
+          let textValue = value
+          if (!Array.isArray(value) && numberFormat && value) {
+            // 赋值文本优先按标准数值识别，再转为控件格式文本
+            const valueText = parseNumberText(value, numberFormat)
+            textValue =
+              valueText === null
+                ? value
+                : formatNumberText(valueText, numberFormat)
+          }
+          const formatValue = Array.isArray(textValue)
+            ? textValue
+            : textValue
+              ? [{ value: textValue }]
               : []
           if (formatValue.length) {
             formatElementList(formatValue, {
@@ -1520,6 +1567,43 @@ export class Control {
         isSubmitHistory: isExistSubmitHistory,
         isSetCursor: false
       })
+    }
+  }
+
+  // 数值控件格式变更时，已有值文本按新格式重排（各字符沿用原样式）。
+  // 变更前的文本是显示文本，按旧格式解析；解除格式时还原为标准数值
+  private formatNumberValueList(
+    elementList: IElement[],
+    startIndex: number,
+    control: IControl
+  ) {
+    const preFormat = getNumberFormat(elementList[startIndex].control)
+    const nextFormat = getNumberFormat(control)
+    // 均未配置格式时不处理，避免改写原样保存的数值文本
+    if (!preFormat && !nextFormat) return
+    const controlId = elementList[startIndex].controlId
+    const valueList: IElement[] = []
+    for (let index = startIndex + 1; index < elementList.length; index++) {
+      const element = elementList[index]
+      if (
+        element.controlId !== controlId ||
+        element.controlComponent !== ControlComponent.VALUE
+      ) {
+        break
+      }
+      // 含留痕删除元素时不处理
+      if (isElementTraceDeleted(element)) return
+      valueList.push(element)
+    }
+    const length = valueList.length
+    if (
+      formatNumberValueElementList(
+        valueList,
+        nextFormat || PLAIN_NUMBER_FORMAT,
+        preFormat || PLAIN_NUMBER_FORMAT
+      )
+    ) {
+      elementList.splice(startIndex + 1, length, ...valueList)
     }
   }
 
@@ -1616,6 +1700,11 @@ export class Control {
         if (isSubmitHistory) {
           isExistSubmitHistory = true
         }
+        // 数值控件格式变更：已有值文本按新格式重排
+        this.formatNumberValueList(elementList, i - 1, {
+          ...element.control,
+          ...properties
+        })
         // 设置属性
         this.setControlProperties(
           {
@@ -1724,7 +1813,7 @@ export class Control {
     this.controlBorder.recordBorderInfo(x, y, width, height)
   }
 
-  public drawBorder(ctx: CanvasRenderingContext2D) {
+  public drawBorder(ctx: IRenderContext) {
     this.controlBorder.render(ctx)
   }
 

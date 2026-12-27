@@ -11,6 +11,7 @@ import { Draw } from '../draw/Draw'
 import { CanvasEvent } from '../event/CanvasEvent'
 import { Position } from '../position/Position'
 import { CursorAgent } from './CursorAgent'
+import { getBidiCaretX } from '../bidi/resolver/BidiCaret'
 
 export type IDrawCursorOption = ICursorOption & {
   isShow?: boolean
@@ -102,7 +103,8 @@ export class Cursor {
     const agentCursorDom = this.cursorAgent.getAgentCursorDom()
     // 光标不聚焦时重新定位
     if (document.activeElement !== agentCursorDom) {
-      agentCursorDom.focus()
+      // 阻止浏览器滚动：光标代理可能位于可视范围外（如选区锚点），滚动统一由moveCursorToVisible处理
+      agentCursorDom.focus({ preventScroll: true })
       agentCursorDom.setSelectionRange(0, 0)
     }
   }
@@ -122,9 +124,26 @@ export class Cursor {
     // 设置光标代理
     // 光标位置
     this.hitLineStartIndex = hitLineStartIndex
-    if (hitLineStartIndex) {
+    const isDefaultCaret =
+      cursorPosition.bidiLevel === undefined && hitLineStartIndex === undefined
+    let affinity: 'before' | 'after' = 'after'
+    let nextPosition: IElementPosition | undefined
+    if (!isDefaultCaret) {
       const positionList = this.position.getPositionList()
-      cursorPosition = positionList[hitLineStartIndex]
+      affinity = this.draw.getRange().getRange().bidiAffinity || 'after'
+      if (hitLineStartIndex !== undefined) {
+        cursorPosition = positionList[hitLineStartIndex]
+        affinity = 'before'
+        nextPosition = cursorPosition
+      } else if (affinity === 'before') {
+        const candidate = positionList[cursorPosition.index + 1]
+        if (
+          candidate?.pageNo === cursorPosition.pageNo &&
+          candidate.rowNo === cursorPosition.rowNo
+        ) {
+          nextPosition = candidate
+        }
+      }
     }
     const {
       metrics,
@@ -153,7 +172,11 @@ export class Cursor {
       metrics.boundingBoxDescent < 0 ? 0 : metrics.boundingBoxDescent
     const cursorTop =
       leftTop[1] + ascent + descent - (cursorHeight - increaseHeight) + preY
-    const cursorLeft = (hitLineStartIndex ? leftTop[0] : rightTop[0]) + preX
+    // 普通 LTR 直接沿用右缘快路径，仅方向行计算视觉亲和性
+    const cursorLeft =
+      (isDefaultCaret
+        ? rightTop[0]
+        : getBidiCaretX(cursorPosition, affinity, nextPosition)) + preX
     agentCursorDom.style.left = `${cursorLeft}px`
     agentCursorDom.style.top = `${
       cursorTop + cursorHeight - defaultOffsetHeight
@@ -227,26 +250,60 @@ export class Cursor {
       rect.top = top
       rect.bottom = bottom
     }
-    // 当前页面距离滚动容器顶部距离
-    const prePageY =
-      this.draw.getPageOffset(pageNo).y +
-      this.container.getBoundingClientRect().top
+    // 页面在容器中的实际行列偏移，多页同屏时还需校正横向坐标
+    const pageOffset = this.draw.getPageOffset(pageNo)
+    const containerRect = this.container.getBoundingClientRect()
+    const prePageY = pageOffset.y + containerRect.top
     // 向上移动时：以顶部距离为准，向下移动时：以底部位置为准
     const isUp = direction === MoveDirection.UP
-    const x = leftBottom[0] + (isDocumentScroll ? 0 : rect.left)
+    let caretX = leftBottom[0]
+    if (cursorPosition.bidiLevel !== undefined) {
+      const positionList = this.position.getPositionList()
+      const hitLineStartIndex = this.hitLineStartIndex
+      let caretPosition = cursorPosition
+      let affinity = this.draw.getRange().getRange().bidiAffinity || 'after'
+      let nextPosition: IElementPosition | undefined
+      if (hitLineStartIndex !== undefined) {
+        caretPosition = positionList[hitLineStartIndex]
+        affinity = 'before'
+        nextPosition = caretPosition
+      } else if (affinity === 'before') {
+        const candidate = positionList[caretPosition.index + 1]
+        if (
+          candidate?.pageNo === caretPosition.pageNo &&
+          candidate.rowNo === caretPosition.rowNo
+        ) {
+          nextPosition = candidate
+        }
+      }
+      caretX = getBidiCaretX(caretPosition, affinity, nextPosition)
+    }
+    const x = caretX + pageOffset.x + containerRect.left
     const y = isUp ? leftTop[1] + prePageY : leftBottom[1] + prePageY
     // 可视范围根据参数调整
     const { maskMargin } = this.options
     rect.top += maskMargin[0]
+    rect.right -= maskMargin[1]
     rect.bottom -= maskMargin[2]
-    // 不在可视范围时，移动滚动条到合适位置
+    rect.left += maskMargin[3]
+    // 不在可视范围时，分别校正横向和纵向滚动位置
+    let nextScrollLeft = scrollContainer.scrollLeft
+    let nextScrollTop = scrollContainer.scrollTop
+    if (x < rect.left) {
+      nextScrollLeft -= rect.left - x
+    } else if (x > rect.right) {
+      nextScrollLeft += x - rect.right
+    }
+    if (y < rect.top || y > rect.bottom) {
+      nextScrollTop = isUp
+        ? nextScrollTop - (rect.top - y)
+        : nextScrollTop + y - rect.bottom
+    }
     if (
-      !(x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)
+      nextScrollLeft !== scrollContainer.scrollLeft ||
+      nextScrollTop !== scrollContainer.scrollTop
     ) {
-      const { scrollLeft, scrollTop } = scrollContainer
-      isUp
-        ? scrollContainer.scroll(scrollLeft, scrollTop - (rect.top - y))
-        : scrollContainer.scroll(scrollLeft, scrollTop + y - rect.bottom)
+      scrollContainer.scroll(nextScrollLeft, nextScrollTop)
     }
   }
 }

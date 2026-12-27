@@ -1,11 +1,14 @@
 import { IElement } from '../../../..'
 import { EDITOR_PREFIX } from '../../../../dataset/constant/Editor'
+import { EditorMode } from '../../../../dataset/enum/Editor'
 import { TableOrder } from '../../../../dataset/enum/table/TableTool'
 import { DeepRequired } from '../../../../interface/Common'
 import { IEditorOption } from '../../../../interface/Editor'
+import { getTableTopOffset } from '../../../../utils/table'
 import { Position } from '../../../position/Position'
 import { RangeManager } from '../../../range/RangeManager'
 import { Draw } from '../../Draw'
+import type { RenderPage } from '../../../render/RenderBackend'
 
 interface IAnchorMouseDown {
   evt: MouseEvent
@@ -33,7 +36,7 @@ export class TableTool {
   private readonly TABLE_SELECT_OFFSET = 20
 
   private draw: Draw
-  private canvas: HTMLCanvasElement
+  private canvas: RenderPage
   private options: DeepRequired<IEditorOption>
   private position: Position
   private range: RangeManager
@@ -109,6 +112,11 @@ export class TableTool {
       this.dispose()
       return
     }
+    // 表单模式仅控件内可编辑、只读模式文档不可编辑：表格工具（含拖拽调宽、增删行列入口）不可用
+    if (this.draw.isReadonly() || this.draw.getMode() === EditorMode.FORM) {
+      this.dispose()
+      return
+    }
     // 表格工具配置禁用又非设计模式时不渲染（并清理旧工具）
     if (element.tableToolDisabled && !this.draw.isDesignMode()) {
       this.dispose()
@@ -123,15 +131,18 @@ export class TableTool {
     const {
       coordinate: { leftTop }
     } = position
+    // 非独占行表格按垂直对齐度量取可视顶部（独占行贴行顶，偏移为 0）
+    const tableTopOffset = getTableTopOffset(element, position)
     // 表格跨页时锚定光标所在片段
     const fragment = position.tableFragment
     const fragmentStartTrIndex = fragment?.startTrIndex ?? 0
     const fragmentEndTrIndex = fragment?.endTrIndex ?? trList!.length
+    const isRtl = this.draw.getTableParticle().isRtl(element)
     // 锚点未变化且布局未重排时不重复重建：
-    // 键包含缩放、坐标、片段边界与行列尺寸，任一变化都会使缓存失效
-    let layoutKey = `${scale}:${leftTop[0]}:${leftTop[1]}:${
+    // 键包含方向、缩放、坐标、片段边界与行列尺寸
+    let layoutKey = `${isRtl}:${scale}:${leftTop[0]}:${leftTop[1]}:${
       position.metrics.height
-    }:${fragmentStartTrIndex}:${fragmentEndTrIndex}:${
+    }:${tableTopOffset}:${fragmentStartTrIndex}:${fragmentEndTrIndex}:${
       fragment?.startSplitTrOffset ?? 0
     }:${fragment?.endSplitTrHeight ?? 0}`
     for (let r = fragmentStartTrIndex; r < fragmentEndTrIndex; r++) {
@@ -149,7 +160,7 @@ export class TableTool {
     const { x: pageLeft, y: pageTop } = this.draw.getPageOffset(position.pageNo)
     const prePageHeight = pageTop
     const tableX = leftTop[0] + pageLeft
-    const tableY = leftTop[1] + prePageHeight
+    const tableY = leftTop[1] + tableTopOffset + prePageHeight
     const td = this.draw.getTd()
     if (!td) return
     this.lastAnchorKey = anchorKey
@@ -158,13 +169,15 @@ export class TableTool {
     // 片段（或整表）像素高度（metrics 已含缩放，勿再乘 scale）
     const tableHeight = position.metrics.height
     const tableWidth = element.width! * scale
+    const sideX = tableX + (isRtl ? tableWidth : 0)
+    const sideSign = isRtl ? 1 : -1
     // 表格选择工具（尺寸由 CSS 类固定，无需设置高度）
     const tableSelectBtn = document.createElement('div')
     tableSelectBtn.classList.add(`${EDITOR_PREFIX}-table-tool__select`)
-    tableSelectBtn.style.left = `${tableX}px`
+    tableSelectBtn.style.left = `${sideX}px`
     tableSelectBtn.style.top = `${tableY}px`
-    tableSelectBtn.style.transform = `translate(-${
-      this.TABLE_SELECT_OFFSET * scale
+    tableSelectBtn.style.transform = `translate(${
+      sideSign * this.TABLE_SELECT_OFFSET * scale
     }px, ${-this.TABLE_SELECT_OFFSET * scale}px)`
     // 快捷全选
     tableSelectBtn.onclick = () => {
@@ -175,8 +188,8 @@ export class TableTool {
     // 渲染行工具（跨页片段仅渲染当前片段的行）
     const rowContainer = document.createElement('div')
     rowContainer.classList.add(`${EDITOR_PREFIX}-table-tool__row`)
-    rowContainer.style.transform = `translateX(-${
-      this.ROW_COL_OFFSET * scale
+    rowContainer.style.transform = `translateX(${
+      sideSign * this.ROW_COL_OFFSET * scale
     }px)`
     for (let r = fragmentStartTrIndex; r < fragmentEndTrIndex; r++) {
       const rowHeight =
@@ -234,7 +247,7 @@ export class TableTool {
       rowItem.style.height = `${rowHeight}px`
       rowContainer.append(rowItem)
     }
-    rowContainer.style.left = `${tableX}px`
+    rowContainer.style.left = `${sideX}px`
     // 续页回显表头占据片段顶部，正文行工具起点需下移回显高度
     rowContainer.style.top = `${
       tableY + (fragment?.repeatHeight || 0) * scale
@@ -244,10 +257,10 @@ export class TableTool {
     // 添加行按钮（尺寸由 CSS 类固定，无需设置高度）
     const rowAddBtn = document.createElement('div')
     rowAddBtn.classList.add(`${EDITOR_PREFIX}-table-tool__quick__add`)
-    rowAddBtn.style.left = `${tableX}px`
+    rowAddBtn.style.left = `${sideX}px`
     rowAddBtn.style.top = `${tableY + tableHeight}px`
-    rowAddBtn.style.transform = `translate(-${
-      this.ROW_COL_QUICK_POSITION * scale
+    rowAddBtn.style.transform = `translate(${
+      sideSign * this.ROW_COL_QUICK_POSITION * scale
     }px, ${this.ROW_COL_QUICK_OFFSET * scale}px)`
     // 快捷添加行
     rowAddBtn.onclick = () => {
@@ -275,7 +288,12 @@ export class TableTool {
     colContainer.style.transform = `translateY(-${
       this.ROW_COL_OFFSET * scale
     }px)`
-    for (let c = 0; c < colWidthList.length; c++) {
+    for (
+      let visualIndex = 0;
+      visualIndex < colWidthList.length;
+      visualIndex++
+    ) {
+      const c = isRtl ? colWidthList.length - visualIndex - 1 : visualIndex
       const colWidth = colWidthList[c] * scale
       const colItem = document.createElement('div')
       colItem.classList.add(`${EDITOR_PREFIX}-table-tool__col__item`)
@@ -311,7 +329,7 @@ export class TableTool {
           isCompute: false,
           isSubmitHistory: false
         })
-        this._setAnchorActive(colContainer, c)
+        this._setAnchorActive(colContainer, visualIndex)
       }
       const colItemAnchor = document.createElement('div')
       colItemAnchor.classList.add(`${EDITOR_PREFIX}-table-tool__anchor`)
@@ -335,10 +353,10 @@ export class TableTool {
     // 添加列按钮（尺寸由 CSS 类固定，无需设置高度）
     const colAddBtn = document.createElement('div')
     colAddBtn.classList.add(`${EDITOR_PREFIX}-table-tool__quick__add`)
-    colAddBtn.style.left = `${tableX + tableWidth}px`
+    colAddBtn.style.left = `${tableX + (isRtl ? 0 : tableWidth)}px`
     colAddBtn.style.top = `${tableY}px`
     colAddBtn.style.transform = `translate(${
-      this.ROW_COL_QUICK_OFFSET * scale
+      (isRtl ? -1 : 1) * this.ROW_COL_QUICK_OFFSET * scale
     }px, -${this.ROW_COL_QUICK_POSITION * scale}px)`
     // 快捷添加列
     colAddBtn.onclick = () => {
@@ -402,26 +420,28 @@ export class TableTool {
       colBorder.style.height = `${tdHeight * scale}px`
       colBorder.style.top = `${td.y! * scale + tdOffsetY}px`
       colBorder.style.left = `${
-        (td.x! + td.width!) * scale - this.BORDER_VALUE / 2
+        (isRtl ? td.x! : td.x! + td.width!) * scale - this.BORDER_VALUE / 2
       }px`
-      // 列高度拖拽开始
+      // RTL 下逻辑列的结束边位于单元格物理左边
       colBorder.onmousedown = evt => {
         this._mousedown({
           evt,
           element,
-          index: td.colIndex! + td.colspan - 1,
+          index: isRtl ? td.colIndex! : td.colIndex! + td.colspan - 1,
           order: TableOrder.COL
         })
       }
       borderContainer.appendChild(colBorder)
-      // 首列开头拖拽（配置表格可以超出正文区域宽度时）
+      // 首列起始边拖拽：LTR 在物理左侧，RTL 在物理右侧
       if (overflow && td.colIndex === 0) {
         const colBorder = document.createElement('div')
         colBorder.classList.add(`${EDITOR_PREFIX}-table-tool__border__col`)
         colBorder.style.width = `${this.BORDER_VALUE}px`
         colBorder.style.height = `${tdHeight * scale}px`
         colBorder.style.top = `${td.y! * scale + tdOffsetY}px`
-        colBorder.style.left = `${td.x! * scale - this.BORDER_VALUE / 2}px`
+        colBorder.style.left = `${
+          (isRtl ? td.x! + td.width! : td.x!) * scale - this.BORDER_VALUE / 2
+        }px`
         // 首列拖拽
         colBorder.onmousedown = evt => {
           this._mousedown({
@@ -507,7 +527,8 @@ export class TableTool {
       () => {
         let isChangeSize = false
         // dx/dy为屏幕像素，tr/colgroup等表格度量均为未缩放单位，统一换算后计算
-        let moveDx = dx / scale
+        const isRtl = this.draw.getTableParticle().isRtl(element)
+        let moveDx = (isRtl ? -dx : dx) / scale
         let moveDy = dy / scale
         // 改变尺寸
         if (order === TableOrder.ROW) {

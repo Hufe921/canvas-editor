@@ -19,7 +19,9 @@ interface IElement {
     LATEX = 'latex',
     TAB = 'tab',
     DATE = 'date',
-    BLOCK = 'block'
+    BLOCK = 'block',
+    TEXT_BOX = 'textBox',
+    SHAPE = 'shape'
   };
   value: string;
   valueList?: IElement[]; // Use of composite elements (hyperlinks, titles, lists, and so on).
@@ -38,14 +40,37 @@ interface IElement {
   italic?: boolean;
   underline?: boolean;
   strikeout?: boolean;
+  // Text direction: left-to-right, right-to-left, or auto (first strong character)
+  direction?: {
+    LTR = 'ltr',
+    RTL = 'rtl',
+    AUTO = 'auto'
+  };
   rowFlex?: {
     LEFT = 'left',
     CENTER = 'center',
     RIGHT = 'right',
+    START = 'start',
+    END = 'end',
     ALIGNMENT = 'alignment',
     JUSTIFY = 'justify'
   };
   rowMargin?: number;
+  spacingBefore?: number;
+  spacingAfter?: number;
+  // left indent
+  indentLeft?: number;
+  // right indent
+  indentRight?: number;
+  // first-line indent (negative for hanging indent)
+  indentFirstLine?: number;
+  // paragraph tab stops (relative to the left margin)
+  tabStops?: {
+    position: number;
+    type: TabStopType;
+    // leader: none | dot | hyphen | underline
+    leader?: TabStopLeader;
+  }[];
   letterSpacing?: number;
   textDecoration?: {
     style?: TextDecorationStyle;
@@ -68,6 +93,8 @@ interface IElement {
       conceptId?: string;
       verticalAlign?: VerticalAlign;
       backgroundColor?: string;
+      borderColor?: string;
+      borderWidth?: number;
       borderTypes?: TdBorder[];
       slashTypes?: TdSlash[];
       value: IElement[];
@@ -83,6 +110,12 @@ interface IElement {
   borderWidth?: number;
   borderExternalWidth?: number;
   tableToolDisabled?: boolean;
+  tableDisplay?: {
+    INLINE = 'inline', // Exclusive row (default): forced line breaks before and after the table
+    BLOCK = 'block' // Non-exclusive row: laid out as an inline box, can share a line with text
+  };
+  // When non-exclusive: vertical alignment of the line content relative to the table, top by default
+  verticalAlign?: VerticalAlign;
   // Hyperlinks
   url?: string;
   // Superscript and subscript
@@ -104,6 +137,7 @@ interface IElement {
   // checkbox
   checkbox?: {
     value: boolean | null;
+    markType?: CheckboxMarkType;
   };
   // radio
   radio?: {
@@ -116,7 +150,10 @@ interface IElement {
   // picture
   imgDisplay?: {
     INLINE = 'inline',
-    BLOCK = 'block'
+    BLOCK = 'block',
+    SURROUND = 'surround',
+    FLOAT_TOP = 'float-top',
+    FLOAT_BOTTOM = 'float-bottom'
   }
   imgFloatPosition?: {
     x: number;
@@ -129,6 +166,7 @@ interface IElement {
     width: number;  // Crop width
     height: number; // Crop height
   }
+  imgRotation?: number; // Clockwise rotation in degrees; inline images occupy their rotated bounding box
   imgCaption?: {
     value: string;  // Caption content, supports {imageNo} placeholder
     color?: string; // Caption font color
@@ -171,11 +209,13 @@ interface IElement {
   area?: {
     extension?: unknown;
     top?: number;
+    minHeight?: number;
     hide?: boolean;
     borderColor?: string;
     backgroundColor?: string;
     mode?: AreaMode;
     deletable?: boolean;
+    resizable?: boolean;
     placeholder?: IPlaceholder;
   };
   // label
@@ -185,6 +225,42 @@ interface IElement {
     backgroundColor?: string;
     borderRadius?: number;
     padding?: IPadding;
+  };
+  // text box: the anchor takes no layout space, content is stored in valueList, width/height are the box size
+  textBox?: {
+    x?: number; // Relative to the top-left of its page, defaults to the anchor position
+    y?: number;
+    padding?: IPadding;
+    borderColor?: string;
+    borderWidth?: number;
+    backgroundColor?: string; // Defaults to #F5F8FF, set to transparent to show the body text behind
+  };
+  // shape: text is stored in valueList, width/height are the shape size; by default it floats above text and the anchor takes no layout space, inline modes flow with text
+  shape?: {
+    type: ShapeType | string; // Built-in shape type or a registered custom shape type
+    x?: number; // Relative to the top-left of its page, defaults to the anchor position
+    y?: number;
+    rotation?: number;
+    fillColor?: string;
+    strokeColor?: string;
+    strokeWidth?: number;
+    dashArray?: number[];
+    opacity?: number;
+    fillOpacity?: number;
+    strokeOpacity?: number;
+    flipHorizontal?: boolean;
+    flipVertical?: boolean;
+    properties?: Record<string, unknown>; // Custom shape drawing parameters; do not store functions
+    text?: string;
+    textColor?: string;
+    fontSize?: number;
+  };
+  // Shape display mode, defaults to floating above text
+  shapeDisplay?: {
+    BLOCK = 'block', // Embed: flows with text
+    INLINE = 'inline', // Up down: occupies its own line
+    FLOAT_TOP = 'float-top', // Float above text
+    FLOAT_BOTTOM = 'float-bottom' // Float below text
   };
 }
 ```

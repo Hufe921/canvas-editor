@@ -27,6 +27,7 @@ import {
 import { ElementType } from '@/editor/dataset/enum/Element'
 import { TraceType } from '@/editor/dataset/enum/Trace'
 import { RowFlex } from '@/editor/dataset/enum/Row'
+import { TextDirection } from '@/editor/dataset/enum/TextDirection'
 import { ControlType, ControlComponent } from '@/editor/dataset/enum/Control'
 import { ListType, ListStyle } from '@/editor/dataset/enum/List'
 import { TitleLevel } from '@/editor/dataset/enum/Title'
@@ -285,6 +286,52 @@ describe('formatElementList', () => {
       editorOptions: mockOptions
     })
     expect(list[0].value).not.toBe('\u200B')
+  })
+
+  it('控件占位支持图片和图文元素且不修改原始配置', () => {
+    const placeholder: IElement[] = [
+      {
+        type: ElementType.IMAGE,
+        value: 'data:image/png;base64,placeholder',
+        width: 120,
+        height: 80
+      },
+      { value: '请选择' }
+    ]
+    const list: IElement[] = [
+      {
+        type: ElementType.CONTROL,
+        value: '',
+        control: {
+          type: ControlType.TEXT,
+          value: null,
+          placeholder
+        }
+      }
+    ]
+
+    formatElementList(list, {
+      isHandleFirstElement: false,
+      editorOptions: mockOptions
+    })
+
+    const placeholderList = list.filter(
+      element => element.controlComponent === ControlComponent.PLACEHOLDER
+    )
+    expect(placeholderList).toHaveLength(4)
+    expect(placeholderList[0]).toMatchObject({
+      type: ElementType.IMAGE,
+      value: 'data:image/png;base64,placeholder',
+      width: 120,
+      height: 80
+    })
+    expect(placeholderList.slice(1).map(element => element.value)).toEqual([
+      '请',
+      '选',
+      '择'
+    ])
+    expect(placeholderList[0]).not.toBe(placeholder[0])
+    expect(placeholder[0].controlId).toBeUndefined()
   })
 })
 
@@ -551,6 +598,33 @@ describe('createDomFromElementList', () => {
     expect(dom).toBeTruthy()
     expect(dom.tagName).toBe('DIV')
   })
+
+  it('默认 LTR 不增加方向容器', () => {
+    const dom = createDomFromElementList([{ value: 'hello' }])
+    expect(dom.innerHTML).not.toContain('dir=')
+  })
+
+  it('导出段落方向并支持复制后的 HTML 回读', () => {
+    const source: IElement[] = [
+      { value: 'مرحبا', direction: TextDirection.RTL },
+      { value: '\n', direction: TextDirection.RTL },
+      { value: 'abc', direction: TextDirection.LTR },
+      { value: '123', direction: TextDirection.AUTO }
+    ]
+    const dom = createDomFromElementList(source)
+    expect(dom.querySelector('[dir="rtl"]')).not.toBeNull()
+    expect(dom.querySelector('[dir="auto"]')).not.toBeNull()
+    const result = getElementListByHTML(dom.innerHTML, { innerWidth: 500 })
+    expect(result.find(item => item.value.includes('مرحبا'))?.direction).toBe(
+      TextDirection.RTL
+    )
+    expect(
+      result.find(item => item.value === 'abc')?.direction ?? TextDirection.LTR
+    ).toBe(TextDirection.LTR)
+    expect(result.find(item => item.value === '123')?.direction).toBe(
+      TextDirection.AUTO
+    )
+  })
 })
 
 describe('getElementListByHTML', () => {
@@ -559,6 +633,80 @@ describe('getElementListByHTML', () => {
     const result = getElementListByHTML(html, { innerWidth: 500 })
     expect(Array.isArray(result)).toBe(true)
     expect(result.length).toBeGreaterThan(0)
+  })
+
+  it('继承 dir、读取内联 direction 并保留 auto', () => {
+    const result = getElementListByHTML(
+      '<div dir="rtl">مرحبا<span dir="ltr">abc</span></div><p dir="auto">123</p>',
+      { innerWidth: 500 }
+    )
+    expect(result.find(item => item.value === 'مرحبا')?.direction).toBe(
+      TextDirection.RTL
+    )
+    expect(result.find(item => item.value === 'abc')?.direction).toBe(
+      TextDirection.LTR
+    )
+    expect(result.find(item => item.value === '123')?.direction).toBe(
+      TextDirection.AUTO
+    )
+  })
+
+  it('导入超链接和表格方向', () => {
+    const result = getElementListByHTML(
+      '<a dir="rtl" href="https://example.com">مرحبا</a><table dir="rtl"><tr><td>abc</td></tr></table>',
+      { innerWidth: 500 }
+    )
+    const link = result.find(item => item.type === ElementType.HYPERLINK)
+    const table = result.find(item => item.type === ElementType.TABLE)
+    expect(link?.direction).toBe(TextDirection.RTL)
+    expect(link?.valueList?.[0].direction).toBe(TextDirection.RTL)
+    expect(table?.direction).toBe(TextDirection.RTL)
+  })
+
+  // 递归取出表格各行各单元格：嵌套表格以数组形式表示
+  function getTableTextList(table?: IElement): unknown[] {
+    return table!.trList!.map(tr =>
+      tr.tdList.map(td =>
+        td.value.map(item =>
+          item.type === ElementType.TABLE ? getTableTextList(item) : item.value
+        )
+      )
+    )
+  }
+
+  it('嵌套表格的行与单元格不重复计入外层表格', () => {
+    const [table] = getElementListByHTML(
+      '<table><tr><td>a<table><tr><td>b<table><tr><td>c</td></tr></table></td><td>d</td></tr></table></td><td>e</td></tr><tr><th>f</th><td>g</td></tr></table>',
+      { innerWidth: 500 }
+    )
+    expect(getTableTextList(table)).toEqual([
+      [['a', [[['b', [[['c']]]], ['d']]]], ['e']],
+      [['f'], ['g']]
+    ])
+    expect(table.colgroup).toEqual([{ width: 250 }, { width: 250 }])
+  })
+
+  it('外层表格列宽不取嵌套表格的 col', () => {
+    const [table] = getElementListByHTML(
+      '<table><tr><td><table><colgroup><col width="30"></colgroup><tr><td>a</td></tr></table></td><td>b</td></tr></table>',
+      { innerWidth: 500 }
+    )
+    expect(table.colgroup).toEqual([{ width: 250 }, { width: 250 }])
+    const nestedTable = table.trList![0].tdList[0].value[0]
+    expect(nestedTable.colgroup).toEqual([{ width: 30 }])
+  })
+
+  it('嵌套表格反复导出导入后内容不变', () => {
+    const html =
+      '<table><thead><tr><th>a</th></tr></thead><tbody><tr><td><table><tr><td>b</td></tr></table></td></tr></tbody></table>'
+    let elementList = getElementListByHTML(html, { innerWidth: 500 })
+    for (let i = 0; i < 3; i++) {
+      elementList = getElementListByHTML(
+        createDomFromElementList(elementList).innerHTML,
+        { innerWidth: 500 }
+      )
+    }
+    expect(getTableTextList(elementList[0])).toEqual([[['a']], [[[[['b']]]]]])
   })
 })
 

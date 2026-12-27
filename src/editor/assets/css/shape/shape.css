@@ -1,0 +1,24 @@
+.is-shape-drawing canvas,
+.is-shape-drawing svg[data-index] {
+  cursor: crosshair !important;
+}
+
+.ce-shape-tool {
+  position: absolute;
+  z-index: 5;
+  border: 1px solid;
+  box-sizing: border-box;
+  transform-origin: center;
+  pointer-events: none;
+}
+
+.ce-shape-tool__body {
+  position: absolute;
+  inset: 0;
+  cursor: move;
+  pointer-events: none;
+}
+
+.ce-shape-tool__body.is-active {
+  pointer-events: auto;
+}

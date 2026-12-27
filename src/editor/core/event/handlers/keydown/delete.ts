@@ -122,9 +122,26 @@ export function del(evt: KeyboardEvent, host: CanvasEvent) {
     const { index } = cursorPosition
     // 命中图片直接删除
     const positionContext = position.getPositionContext()
+    if (
+      isCollapsed &&
+      (positionContext.isFootnote ||
+        positionContext.isTextBox ||
+        positionContext.isShape) &&
+      index >= position.getPositionList().length - 1
+    ) {
+      return
+    }
     if (positionContext.isDirectHit && positionContext.isImage) {
       draw.deleteElementList(elementList, index, 1)
       curIndex = index - 1
+    } else if (
+      isCollapsed &&
+      (positionContext.isTextBoxObject || positionContext.isShapeObject)
+    ) {
+      // 选中文本框或形状时直接删除整个浮动对象
+      draw.deleteElementList(elementList, index, 1)
+      curIndex = Math.max(index - 1, 0)
+      position.setPositionContext({ isTable: false, index: curIndex })
     } else {
       const isCollapsed = rangeManager.getIsCollapsed()
       if (!isCollapsed) {
@@ -138,19 +155,23 @@ export function del(evt: KeyboardEvent, host: CanvasEvent) {
         if (!nextElement) return
         if (nextElement.value === ZERO && !nextElement.listWrap) {
           const { rowFlex, rowMargin } = elementList[index]
-          for (let i = index + 1; i < elementList.length; i++) {
-            const element = elementList[i]
+          let end = index + 1
+          while (end < elementList.length) {
+            const element = elementList[end]
             if (
-              i > index + 1 &&
+              end > index + 1 &&
               ((element.value === ZERO && !element.listWrap) ||
                 element.listId !== nextElement.listId ||
                 element.titleId !== nextElement.titleId)
             ) {
               break
             }
-            element.rowFlex = rowFlex
-            element.rowMargin = rowMargin
+            end++
           }
+          draw.setElementProperty(elementList.slice(index + 1, end), {
+            rowFlex,
+            rowMargin
+          })
         }
         draw.deleteElementList(elementList, index + 1, 1)
       }

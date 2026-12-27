@@ -10,6 +10,9 @@ export interface IDialogData {
   placeholder?: string
   width?: number
   height?: number
+  min?: number
+  max?: number
+  step?: number
   required?: boolean
 }
 
@@ -24,6 +27,7 @@ export interface IDialogOptions {
   onConfirm?: (payload: IDialogConfirm[]) => void
   title: string
   data: IDialogData[]
+  className?: string
 }
 
 export class Dialog {
@@ -45,7 +49,8 @@ export class Dialog {
   }
 
   private _render() {
-    const { title, data, onClose, onCancel, onConfirm } = this.options
+    const { title, data, className, onClose, onCancel, onConfirm } =
+      this.options
     // 渲染遮罩层
     const mask = document.createElement('div')
     mask.classList.add('dialog-mask')
@@ -58,6 +63,7 @@ export class Dialog {
     // 弹窗
     const dialogContainer = document.createElement('div')
     dialogContainer.classList.add('dialog')
+    if (className) dialogContainer.classList.add(className)
     container.append(dialogContainer)
     // 标题容器
     const titleContainer = document.createElement('div')
@@ -119,6 +125,11 @@ export class Dialog {
       }
       optionInput.name = option.name
       optionInput.value = option.value || ''
+      if (optionInput instanceof HTMLInputElement) {
+        if (option.min !== undefined) optionInput.min = String(option.min)
+        if (option.max !== undefined) optionInput.max = String(option.max)
+        if (option.step !== undefined) optionInput.step = String(option.step)
+      }
       if (!(optionInput instanceof HTMLSelectElement)) {
         optionInput.placeholder = option.placeholder || ''
       }

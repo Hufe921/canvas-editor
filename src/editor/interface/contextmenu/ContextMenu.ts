@@ -11,6 +11,8 @@ export interface IContextMenuContext {
   editorHasSelection: boolean
   editorTextFocus: boolean
   isInTable: boolean
+  // 光标在文本框内容内或文本框被选中
+  isInTextBox: boolean
   isCrossRowCol: boolean
   zone: EditorZone
   trIndex: number | null

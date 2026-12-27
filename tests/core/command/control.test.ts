@@ -4,6 +4,7 @@ import {
   ControlType
 } from '../../../src/editor/dataset/enum/Control'
 import { ElementType } from '../../../src/editor/dataset/enum/Element'
+import { TextDecorationStyle } from '../../../src/editor/dataset/enum/Text'
 import { Draw } from '../../../src/editor/core/draw/Draw'
 import { EventBus } from '../../../src/editor/core/event/eventbus/EventBus'
 import { Listener } from '../../../src/editor/core/listener/Listener'
@@ -278,5 +279,109 @@ describe('控件命令', () => {
     expect(countPlaceholder()).toBe(placeholder.length)
 
     container.parentNode?.removeChild(container)
+  })
+
+  it('图片 placeholder 在设值时移除且清空后恢复', () => {
+    const conceptId = 'ImagePlaceholder'
+    const placeholder: IElement[] = [
+      {
+        type: ElementType.IMAGE,
+        value: 'data:image/png;base64,placeholder',
+        width: 120,
+        height: 80
+      }
+    ]
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const options = mergeOption({ width: 794, height: 1123 })
+    const main: IElement[] = [
+      {
+        type: ElementType.CONTROL,
+        value: '',
+        control: {
+          conceptId,
+          type: ControlType.TEXT,
+          value: null,
+          placeholder
+        }
+      }
+    ]
+    formatElementList(main, {
+      editorOptions: options,
+      isForceCompensation: true
+    })
+    const draw = new Draw(
+      container,
+      options,
+      { header: [{ value: '\n' }], main, footer: [{ value: '\n' }] },
+      new Listener(),
+      new EventBus(),
+      new Override()
+    )
+    draw.render()
+    const getPlaceholderList = () =>
+      draw
+        .getOriginalElementList()
+        .filter(
+          element => element.controlComponent === ControlComponent.PLACEHOLDER
+        )
+
+    expect(getPlaceholderList()).toHaveLength(1)
+    expect(draw.getValue().data.main[0].control?.value).toEqual([])
+
+    draw.getControl().setValueListById([{ conceptId, value: '已填写' }])
+    expect(getPlaceholderList()).toHaveLength(0)
+
+    draw.getControl().setValueListById([{ conceptId, value: '' }])
+    expect(getPlaceholderList()).toHaveLength(1)
+    expect(getPlaceholderList()[0]).toMatchObject({
+      type: ElementType.IMAGE,
+      value: placeholder[0].value,
+      width: 120,
+      height: 80
+    })
+    expect(draw.getValue().data.main[0].control?.value).toEqual([])
+
+    container.parentNode?.removeChild(container)
+  })
+
+  it('列举型控件选择值后保留下划线（issue #1530）', () => {
+    ctx = createTestEditor({
+      data: [
+        {
+          type: ElementType.CONTROL,
+          value: '',
+          control: {
+            conceptId: 'underline-select',
+            type: ControlType.SELECT,
+            value: null,
+            placeholder: '有无',
+            valueSets: [
+              { value: '有', code: '1' },
+              { value: '无', code: '0' }
+            ]
+          }
+        }
+      ]
+    })
+
+    ctx.editor.command.executeSetRange(0, 2)
+    ctx.editor.command.executeUnderline({
+      style: TextDecorationStyle.WAVY
+    })
+    ctx.editor.command.executeSetControlValue({
+      conceptId: 'underline-select',
+      value: '1'
+    })
+
+    const control = ctx.editor.command.getValue().data.main[0].control
+
+    expect(control?.value?.[0]).toMatchObject({
+      value: '有',
+      underline: true,
+      textDecoration: {
+        style: TextDecorationStyle.WAVY
+      }
+    })
   })
 })

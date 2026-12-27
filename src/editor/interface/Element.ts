@@ -1,12 +1,15 @@
 import { ImageDisplay } from '../dataset/enum/Common'
 import { ControlComponent } from '../dataset/enum/Control'
 import { PaperDirection } from '../dataset/enum/Editor'
+import { TextDirection } from '../dataset/enum/TextDirection'
 import { ElementType } from '../dataset/enum/Element'
 import { TraceType } from '../dataset/enum/Trace'
 import { ListStyle, ListType } from '../dataset/enum/List'
 import { RowFlex } from '../dataset/enum/Row'
+import { TabStopLeader, TabStopType } from '../dataset/enum/TabStop'
 import { TitleLevel } from '../dataset/enum/Title'
-import { TableBorder } from '../dataset/enum/table/Table'
+import { VerticalAlign } from '../dataset/enum/VerticalAlign'
+import { TableBorder, TableDisplay } from '../dataset/enum/table/Table'
 import { IArea } from './Area'
 import { IBlock } from './Block'
 import { ICheckbox } from './Checkbox'
@@ -14,6 +17,7 @@ import { IPadding } from './Common'
 import { IControl } from './Control'
 import { IRadio } from './Radio'
 import { ITextDecoration } from './Text'
+import { IShapeElement } from './Shape'
 import { ITitle } from './Title'
 import { IColgroup } from './table/Colgroup'
 import { ITd } from './table/Td'
@@ -39,12 +43,29 @@ export interface IElementStyle {
   italic?: boolean
   underline?: boolean
   strikeout?: boolean
+  direction?: TextDirection
   rowFlex?: RowFlex
   rowMargin?: number
+  spacingBefore?: number
+  spacingAfter?: number
+  indentLeft?: number
+  indentRight?: number
+  // 首行相对左缩进的额外偏移，负数为悬挂缩进
+  indentFirstLine?: number
+  // 段落制表位（距版心左缘，随段内元素存储）
+  tabStops?: ITabStop[]
   level?: TitleLevel
   title?: ITitle
   letterSpacing?: number
   textDecoration?: ITextDecoration
+}
+
+export interface ITabStop {
+  // 距版心左缘的距离
+  position: number
+  type: TabStopType
+  // TAB 推进空隙的填充样式
+  leader?: TabStopLeader
 }
 
 export interface IElementRule {
@@ -89,6 +110,9 @@ export interface ITableAttr {
   borderWidth?: number
   borderExternalWidth?: number
   translateX?: number
+  tableDisplay?: TableDisplay
+  // 非独占行时同行内容相对表格的垂直对齐（默认顶端）
+  verticalAlign?: VerticalAlign
 }
 
 export interface ITableRule {
@@ -182,6 +206,8 @@ export interface IImageBasic {
     pageNo?: number
   }
   imgCrop?: IImageCrop
+  // 顺时针旋转角度（度）
+  imgRotation?: number
   imgCaption?: IImageCaption
 }
 
@@ -213,6 +239,24 @@ export interface IPageBreakElement {
   paperDirection?: PaperDirection
 }
 
+export interface IFootnoteElement {
+  footnoteId?: string
+}
+
+export interface ITextBoxAttr {
+  // 相对锚点所在页左上角的坐标（未缩放单位）
+  x?: number
+  y?: number
+  padding?: IPadding
+  borderColor?: string
+  borderWidth?: number
+  backgroundColor?: string
+}
+
+export interface ITextBoxElement {
+  textBox?: ITextBoxAttr
+}
+
 export type IElement = IElementBasic &
   IElementStyle &
   IElementRule &
@@ -233,7 +277,10 @@ export type IElement = IElementBasic &
   IListElement &
   IAreaElement &
   ILabelElement &
-  IPageBreakElement
+  IPageBreakElement &
+  IFootnoteElement &
+  ITextBoxElement &
+  IShapeElement
 
 export interface IElementMetrics {
   width: number
@@ -254,6 +301,7 @@ export interface IElementPosition {
   metrics: IElementMetrics
   isFirstLetter: boolean
   isLastLetter: boolean
+  bidiLevel?: number
   columnIndex?: number
   tableFragment?: ITableRowFragment // 表格跨页渲染片段信息
   coordinate: {
