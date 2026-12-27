@@ -54,6 +54,7 @@ describe('SvgRenderer 文本语义', () => {
     expect(text.getAttribute('dominant-baseline')).toBe('middle')
     expect(text.getAttribute('text-anchor')).toBe('middle')
     expect(text.getAttribute('xml:space')).toBe('preserve')
+    expect(text.style.whiteSpace).toBe('pre')
   })
 
   it('RTL 下保持 Canvas 物理左右锚点语义', () => {
