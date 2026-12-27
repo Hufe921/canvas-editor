@@ -1,3 +1,27 @@
+# [1.5.0](https://github.com/Hufe921/canvas-editor/compare/v1.4.0...v1.5.0) (2026-12-27)
+
+
+### Bug Fixes
+
+* import rows of nested tables only once from html #1543 ([2f572d4](https://github.com/Hufe921/canvas-editor/commit/2f572d4d6d87eb81136e8c5b1225c9038ae5c39b)), closes [#1543](https://github.com/Hufe921/canvas-editor/issues/1543)
+* locate and replace the right text after an emoji #1541 ([c4d31eb](https://github.com/Hufe921/canvas-editor/commit/c4d31eb146120d928ebdddd6894ef8d2bbeb4245)), closes [#1541](https://github.com/Hufe921/canvas-editor/issues/1541)
+* restore the original text when undoing trace edits #1542 ([85898c4](https://github.com/Hufe921/canvas-editor/commit/85898c420afc803efca903355bbb8c4ec17767f8)), closes [#1542](https://github.com/Hufe921/canvas-editor/issues/1542)
+
+
+### Chores
+
+* bump the dev-dependencies group with 6 updates #1544 ([29a2da2](https://github.com/Hufe921/canvas-editor/commit/29a2da2974377c5fa68173d417eb3d45f65f0a98)), closes [#1544](https://github.com/Hufe921/canvas-editor/issues/1544)
+
+
+### Features
+
+* allow inserting images without size #1537 ([b6c7b5e](https://github.com/Hufe921/canvas-editor/commit/b6c7b5e146f8af207c8eeeb639fbceb8de8aae1a)), closes [#1537](https://github.com/Hufe921/canvas-editor/issues/1537)
+* export iframe blocks natively via HTML-in-Canvas #1540 ([e41e76c](https://github.com/Hufe921/canvas-editor/commit/e41e76c41ab250648870daa30767375bb0727f7f)), closes [#1540](https://github.com/Hufe921/canvas-editor/issues/1540)
+* support number control format #1538 ([78cf748](https://github.com/Hufe921/canvas-editor/commit/78cf748c6c646435c6661f7d71eaade630426890)), closes [#1538](https://github.com/Hufe921/canvas-editor/issues/1538)
+* use native Popover API for context menu ([a49684b](https://github.com/Hufe921/canvas-editor/commit/a49684b58d394ce0f164b4d2c58bb277d67699c2))
+
+
+
 # [1.4.0](https://github.com/Hufe921/canvas-editor/compare/v1.3.0...v1.4.0) (2026-12-12)
 
 
