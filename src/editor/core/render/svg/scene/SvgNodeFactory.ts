@@ -46,6 +46,10 @@ export class SvgNodeFactory {
       element.style.font = nextFont == null ? '' : String(nextFont)
     }
     if (next.kind === 'text') {
+      // 动态设置的 xml:space 不会改变 Chromium 的 CSS 空白处理
+      if (element.style.whiteSpace !== 'pre') {
+        element.style.whiteSpace = 'pre'
+      }
       const previousText =
         previous?.kind === 'text' ? previous.attributes.text : undefined
       const nextText = next.attributes.text
