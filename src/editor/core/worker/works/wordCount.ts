@@ -8,7 +8,11 @@ enum ElementType {
   CONTROL = 'control',
   LATEX = 'latex',
   TEXT_BOX = 'textBox',
-  SHAPE = 'shape'
+  SHAPE = 'shape',
+  SUPERSCRIPT = 'superscript',
+  SUBSCRIPT = 'subscript',
+  DATE = 'date',
+  TAB = 'tab'
 }
 
 enum ControlComponent {
@@ -17,6 +21,15 @@ enum ControlComponent {
 
 const ZERO = '\u200B'
 const WRAP = '\n'
+const TAB = '\t'
+
+// 直接以 value 计入字数的元素类型
+const TEXT_TYPE_LIST: string[] = [
+  ElementType.TEXT,
+  ElementType.SUPERSCRIPT,
+  ElementType.SUBSCRIPT,
+  ElementType.DATE
+]
 
 function pickText(elementList: IElement[]): string {
   let text = ''
@@ -82,8 +95,11 @@ function pickText(elementList: IElement[]): string {
         }
         text += pickText(valueList)
       }
+    } else if (element.type === ElementType.TAB) {
+      // 制表符分隔前后单词
+      text += TAB
     } else if (
-      (!element.type || element.type === ElementType.TEXT) &&
+      (!element.type || TEXT_TYPE_LIST.includes(element.type)) &&
       !element.area?.hide
     ) {
       text += element.value
