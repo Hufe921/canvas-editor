@@ -299,6 +299,20 @@ describe('表达式 evaluator', () => {
     expect(runValue('min()', {})).toBeNull()
   })
 
+  it('min / max 忽略空操作数', () => {
+    const values = {
+      a: { text: '5' },
+      b: { text: null },
+      c: { text: '-3' },
+      d: { text: '' }
+    }
+    expect(runValue("min(getValue('a'), getValue('b'))", values)).toBe(5)
+    expect(runValue("max(getValue('c'), getValue('b'))", values)).toBe(-3)
+    expect(runValue("min(getValue('a'), getValue('d'))", values)).toBe(5)
+    expect(runValue("max(getValue('b'))", values)).toBeNull()
+    expect(runValue("min(getValue('a'), 0)", values)).toBe(0)
+  })
+
   it('power / sqrt', () => {
     expect(runValue('power(2, 10)', {})).toBe(1024)
     expect(runValue('sqrt(9)', {})).toBe(3)

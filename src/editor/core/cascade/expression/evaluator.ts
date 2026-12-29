@@ -265,7 +265,10 @@ function evalCall(name: string, args: IEvalValue[]): IEvalValue {
     case 'min':
     case 'max': {
       const nums = args
-        .map(a => Number(toPrimitive(a)))
+        .map(toPrimitive)
+        // 空值不参与比较（Number(null) 与 Number('') 均为 0）
+        .filter(value => value !== null && String(value).trim() !== '')
+        .map(Number)
         .filter(n => Number.isFinite(n))
       if (!nums.length) return { kind: 'plain', value: null }
       return {
