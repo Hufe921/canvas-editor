@@ -9,6 +9,7 @@ import {
 import { Draw } from '../draw/Draw'
 import { Control } from '../draw/control/Control'
 import { I18n } from '../i18n/I18n'
+import { parseDateByFormat } from '../../utils/date'
 import { IResolvedValue } from '../cascade/expression/evaluator'
 
 export class Validate {
@@ -164,19 +165,27 @@ export class Validate {
     }
     // DATE 范围
     if (control.type === ControlType.DATE && text) {
-      const toTime = (s: string) =>
+      // 仅日期的文本按本地零点解析，与 today 保持一致
+      const parseDay = (s: string) =>
         s === 'today'
-          ? new Date(new Date().toDateString()).getTime()
-          : new Date(s).getTime()
-      const time = toTime(text)
-      if (validation.minDate && time < toTime(validation.minDate)) {
+          ? new Date(new Date().toDateString())
+          : parseDateByFormat(s, 'yyyy-MM-dd')
+      const date =
+        (control.dateFormat && parseDateByFormat(text, control.dateFormat)) ||
+        parseDay(text) ||
+        new Date(text)
+      const { minDate, maxDate } = validation
+      if (minDate && date < (parseDay(minDate) || new Date(minDate))) {
         errors.push(
-          message || this.t('validate.minDate', { date: validation.minDate! })
+          message || this.t('validate.minDate', { date: minDate })
         )
       }
-      if (validation.maxDate && time > toTime(validation.maxDate)) {
+      // maxDate 仅含日期时包含当天全部时间
+      const maxDay = maxDate ? parseDay(maxDate) : null
+      maxDay?.setHours(23, 59, 59, 999)
+      if (maxDate && date > (maxDay || new Date(maxDate))) {
         errors.push(
-          message || this.t('validate.maxDate', { date: validation.maxDate! })
+          message || this.t('validate.maxDate', { date: maxDate })
         )
       }
     }

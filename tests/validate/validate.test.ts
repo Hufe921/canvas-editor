@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { createTestEditor, TestEditorContext } from '../factories/editor'
 import { ControlType } from '@/editor/dataset/enum/Control'
 import { ElementType } from '@/editor/dataset/enum/Element'
@@ -104,6 +104,68 @@ describe('executeValidate', () => {
     ]
     ctx = createTestEditor({ data: { header: [], main: data, footer: [] } })
     expect(ctx.editor.command.executeValidate()).toHaveLength(2)
+  })
+
+  describe('日期边界', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+    })
+
+    const validateDate = (
+      value: string,
+      validation: Record<string, string>,
+      dateFormat?: string
+    ) => {
+      ctx = createTestEditor({
+        data: {
+          header: [],
+          main: [
+            control({
+              controlId: 'c1',
+              type: ControlType.DATE,
+              value: [{ value }],
+              dateFormat,
+              validation
+            })
+          ],
+          footer: []
+        }
+      })
+      return ctx.editor.command.executeValidate()
+    }
+
+    it.each(['Asia/Shanghai', 'America/New_York'])(
+      'today 按本地日期比较（%s）',
+      timeZone => {
+        vi.stubEnv('TZ', timeZone)
+        vi.useFakeTimers({ toFake: ['Date'] })
+        vi.setSystemTime(new Date(2026, 9, 19, 12))
+        const validation = { minDate: 'today', maxDate: 'today' }
+        expect(validateDate('2026-10-19', validation)).toHaveLength(0)
+        ctx.destroy()
+        expect(validateDate('2026-10-18', validation)).toHaveLength(1)
+        ctx.destroy()
+        expect(validateDate('2026-10-20', validation)).toHaveLength(1)
+      }
+    )
+
+    it('maxDate 包含当天全部时间', () => {
+      const validation = { maxDate: '2026-10-19' }
+      expect(validateDate('2026-10-19 23:59:59', validation)).toHaveLength(0)
+      ctx.destroy()
+      expect(validateDate('2026-10-20 00:00:00', validation)).toHaveLength(1)
+    })
+
+    it('按 dateFormat 解析控件值', () => {
+      const validation = { minDate: '2026-10-01', maxDate: '2026-10-19' }
+      const format = 'yyyy年MM月dd日'
+      expect(validateDate('2026年10月19日', validation, format)).toHaveLength(0)
+      ctx.destroy()
+      expect(validateDate('2026年09月30日', validation, format)).toHaveLength(1)
+      ctx.destroy()
+      expect(validateDate('2026年10月20日', validation, format)).toHaveLength(1)
+    })
   })
 
   it('多选数量', () => {
