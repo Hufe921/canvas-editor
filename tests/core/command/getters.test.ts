@@ -44,6 +44,27 @@ describe('Getter 命令', () => {
     expect(pos).toBeTruthy()
   })
 
+  it.each([
+    [0, 0, 0, 0],
+    [3, 3, 1, 1],
+    [4, 4, 1, 1],
+    [6, 6, 2, 2],
+    [3, 5, 1, 1],
+    [1, 4, 0, 1]
+  ])(
+    'getRangeContext 段落边界 (%i, %i)',
+    (start, end, startParagraphNo, endParagraphNo) => {
+      ctx = createTestEditor({ data: [{ value: 'ab\ncd\nef' }] })
+      ctx.editor.command.executeSetRange(start, end)
+      expect(ctx.editor.command.getRangeContext()).toMatchObject({
+        startRowNo: startParagraphNo,
+        endRowNo: endParagraphNo,
+        startParagraphNo,
+        endParagraphNo
+      })
+    }
+  )
+
   it('getPaperMargin 返回 4 长度数组', () => {
     ctx = createTestEditor()
     const margin = ctx.editor.command.getPaperMargin()
