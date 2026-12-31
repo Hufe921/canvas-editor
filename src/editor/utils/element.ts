@@ -2099,7 +2099,7 @@ export function getTextFromElementList(
       ) {
         let textLike = ''
         if (element.type === ElementType.CONTROL) {
-          const controlValue = element.control!.value?.[0]?.value || ''
+          const controlValue = buildText(element.control!.value || [])
           textLike = controlValue
             ? `${element.control?.preText || ''}${controlValue}${
                 element.control?.postText || ''
