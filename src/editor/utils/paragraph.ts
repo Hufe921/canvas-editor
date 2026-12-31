@@ -10,7 +10,7 @@ import { IElement } from '../interface/Element'
 export function getParagraphNo(elementList: IElement[], index: number): number {
   let paragraphNo = 0
   // 初始换行占位符不计算
-  for (let i = 1; i < index; i++) {
+  for (let i = 1; i <= index && i < elementList.length; i++) {
     const curElement = elementList[i]
     const preElement = elementList[i - 1]
     // 正常换行（非列表） || 列表导致的段落变化 || 标题导致的段落变化
