@@ -844,7 +844,7 @@ export function zipElementList(
       while (e < elementList.length) {
         const areaE = elementList[e]
         if (areaId !== areaE.areaId) {
-          e--
+          if (isClassifyArea) e--
           break
         }
         delete areaE.area
@@ -2099,7 +2099,7 @@ export function getTextFromElementList(
       ) {
         let textLike = ''
         if (element.type === ElementType.CONTROL) {
-          const controlValue = buildText(element.control!.value || [])
+          const controlValue = buildText(element.control?.value || [])
           textLike = controlValue
             ? `${element.control?.preText || ''}${controlValue}${
                 element.control?.postText || ''

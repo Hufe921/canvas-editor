@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
+import { ControlType, ElementType } from '@/editor'
 import { createTestEditor } from '../../factories/editor'
 
 describe('Getter 命令', () => {
@@ -18,6 +19,42 @@ describe('Getter 命令', () => {
     ctx.editor.command.executeInsertElementList([{ value: 'hello' }])
     const text = ctx.editor.command.getText()
     expect(text.main).toContain('hello')
+  })
+
+  it('区域后有正文时，纯文本和 HTML 不重复区域末字符', () => {
+    ctx = createTestEditor({
+      data: [
+        { value: '价款' },
+        { type: ElementType.AREA, value: '', valueList: [{ value: '100' }] },
+        { value: '元' }
+      ]
+    })
+    const { command } = ctx.editor
+    const html = document.createElement('div')
+    html.innerHTML = command.getHTML().main
+    expect(html.textContent).toBe('价款100元')
+    expect(command.getText().main).toBe('价款100元')
+    expect(command.getValue().data.main[1].valueList).toEqual([
+      { value: '100' }
+    ])
+  })
+
+  it('纯文本包含控件的所有格式片段，前后文本只输出一次', () => {
+    ctx = createTestEditor({
+      data: [
+        {
+          type: ElementType.CONTROL,
+          value: '',
+          control: {
+            type: ControlType.TEXT,
+            preText: '经办人',
+            value: [{ value: '张' }, { value: '三', bold: true }],
+            postText: '签字'
+          }
+        }
+      ]
+    })
+    expect(ctx.editor.command.getText().main).toBe('经办人张三签字')
   })
 
   it('getHTML 返回 HTML 对象', () => {
