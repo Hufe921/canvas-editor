@@ -1840,8 +1840,19 @@ export class Draw {
   }
 
   public setValue(payload: Partial<IEditorData>, options?: ISetValueOption) {
-    const { header, main, footer } = deepClone(payload)
-    if (!header && !main && !footer) return
+    const { header, main, footer, graffiti } = deepClone(payload)
+    if (graffiti) this.graffiti.setValue(graffiti)
+    if (!header && !main && !footer) {
+      // 单独更新涂鸦时保留正文的撤销记录
+      if (graffiti && this.isGraffitiMode()) {
+        this.render({
+          isCompute: false,
+          isSetCursor: false,
+          isSubmitHistory: false
+        })
+      }
+      return
+    }
     const { isSetCursor = false } = options || {}
     const pageComponentData = [header, main, footer]
     pageComponentData.forEach(data => {

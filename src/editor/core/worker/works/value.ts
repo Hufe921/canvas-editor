@@ -25,6 +25,7 @@ onmessage = createWorkerHandler((payload: IGetValueWorkerOption) => {
     footer: zipElementList(data.footer, {
       extraPickAttrs,
       isClone: false
-    })
+    }),
+    graffiti: data.graffiti
   }
 })

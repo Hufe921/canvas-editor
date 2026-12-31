@@ -92,6 +92,12 @@ export class Graffiti {
     return this.data
   }
 
+  public setValue(data: IGraffitiData[]) {
+    this.stop()
+    this.startStroke = null
+    this.data = data
+  }
+
   // 页面减少时清空对应页面涂鸦信息
   public compute() {
     const pageSize = this.draw.getPageRowList().length
@@ -104,7 +110,7 @@ export class Graffiti {
   }
 
   public clear() {
-    this.data = []
+    this.setValue([])
   }
 
   public render(ctx: IRenderContext, pageNo: number) {

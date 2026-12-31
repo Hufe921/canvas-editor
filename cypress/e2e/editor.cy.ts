@@ -356,6 +356,21 @@ describe('值操作', () => {
 
   const text = 'canvas-editor'
 
+  it('涂鸦支持单独设置、异步保存和换文档时清空', () => {
+    cy.getEditor().then(async ({ command }: Editor) => {
+      const graffiti = [{ pageNo: 0, strokes: [{ points: [10, 20, 30, 40] }] }]
+      command.executeSetValue({ graffiti })
+      command.executeSetValue({ header: [{ value: '页眉' }] })
+      expect(command.getValue().data.graffiti).to.deep.eq(graffiti)
+
+      const saved = command.getValueAsync()
+      command.executeSetValue({ main: [{ value: '新文档' }], graffiti: [] })
+      expect(command.getValue().data.graffiti).to.deep.eq([])
+      expect((await saved).data.graffiti).to.deep.eq(graffiti)
+      expect((await command.getValueAsync()).data.graffiti).to.deep.eq([])
+    })
+  })
+
   it('getValueAsync 并发读取返回各自调用时的正文和配置', () => {
     cy.getEditor().then(async ({ command }: Editor) => {
       command.executeSetValue({ main: [{ value: 'A' }] })
