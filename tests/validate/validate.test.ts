@@ -60,6 +60,43 @@ describe('executeValidate', () => {
     expect(ctx.editor.command.executeValidate()).toHaveLength(0)
   })
 
+  it('隐藏区域内的必填控件仅在区域显示后校验', () => {
+    ctx = createTestEditor({
+      data: [
+        {
+          type: ElementType.AREA,
+          areaId: 'A',
+          area: { hide: true },
+          value: '',
+          valueList: [control({ type: ControlType.TEXT, required: true })]
+        }
+      ]
+    })
+    const { command } = ctx.editor
+    expect(command.executeValidate()).toHaveLength(0)
+    command.executeSetAreaProperties({ id: 'A', properties: { hide: false } })
+    expect(command.executeValidate()).toHaveLength(1)
+  })
+
+  it('留痕时清空值仍需校验，删除整个控件后才豁免', () => {
+    ctx = createTestEditor({
+      options: { trace: { disabled: false } },
+      data: [
+        control({
+          type: ControlType.TEXT,
+          conceptId: 'name',
+          required: true,
+          value: [{ value: '甲' }]
+        })
+      ]
+    })
+    const { command } = ctx.editor
+    command.executeSetControlValue({ conceptId: 'name', value: null })
+    expect(command.executeValidate()).toHaveLength(1)
+    command.executeRemoveControl({ conceptId: 'name' })
+    expect(command.executeValidate()).toHaveLength(0)
+  })
+
   it('文本长度规则', () => {
     const data = [
       control({
@@ -149,6 +186,22 @@ describe('executeValidate', () => {
         expect(validateDate('2026-10-20', validation)).toHaveLength(1)
       }
     )
+
+    it.each([
+      ['2025-13-40', 'yyyy-MM-dd'],
+      ['2025-02-29', 'yyyy-MM-dd'],
+      ['2025-02-30', undefined]
+    ])('无效日期 %s 不通过范围校验', (value, format) => {
+      const validation = { minDate: '2025-01-01', maxDate: '2025-12-31' }
+      expect(validateDate(value, validation, format)[0]?.errors).toEqual([
+        '请输入有效日期'
+      ])
+    })
+
+    it('闰年 2 月 29 日通过校验', () => {
+      const validation = { maxDate: '2024-02-29' }
+      expect(validateDate('2024-02-29', validation, 'yyyy-MM-dd')).toEqual([])
+    })
 
     it('maxDate 包含当天全部时间', () => {
       const validation = { maxDate: '2026-10-19' }

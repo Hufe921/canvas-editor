@@ -203,6 +203,7 @@
     "max": "Maximum value is {max}",
     "integer": "Must be an integer",
     "precision": "Up to {precision} decimal places",
+    "invalidDate": "Please enter a valid date",
     "minDate": "Date cannot be earlier than {date}",
     "maxDate": "Date cannot be later than {date}",
     "minChecked": "Select at least {count} item(s)",

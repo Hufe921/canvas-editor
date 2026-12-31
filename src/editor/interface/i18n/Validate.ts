@@ -8,6 +8,7 @@ export interface IValidateLang {
   max: string
   integer: string
   precision: string
+  invalidDate: string
   minDate: string
   maxDate: string
   minChecked: string

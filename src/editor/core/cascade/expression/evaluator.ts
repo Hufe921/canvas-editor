@@ -59,7 +59,7 @@ function toPrimitive(v: IEvalValue): string | number | null {
   return r.text ?? null
 }
 
-function toDateTimestamp(value: string | number | null): number | null {
+export function toDateTimestamp(value: string | number | null): number | null {
   if (value === null) return null
   if (typeof value === 'number') {
     return Number.isFinite(value) ? value : null

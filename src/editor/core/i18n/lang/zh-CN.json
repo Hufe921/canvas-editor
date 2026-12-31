@@ -203,6 +203,7 @@
     "max": "最大值为 {max}",
     "integer": "必须为整数",
     "precision": "最多 {precision} 位小数",
+    "invalidDate": "请输入有效日期",
     "minDate": "日期不能早于 {date}",
     "maxDate": "日期不能晚于 {date}",
     "minChecked": "至少选择 {count} 项",

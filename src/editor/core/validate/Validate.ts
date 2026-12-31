@@ -10,7 +10,8 @@ import { Draw } from '../draw/Draw'
 import { Control } from '../draw/control/Control'
 import { I18n } from '../i18n/I18n'
 import { parseDateByFormat } from '../../utils/date'
-import { IResolvedValue } from '../cascade/expression/evaluator'
+import { isElementTraceDeleted } from '../../utils/element'
+import { IResolvedValue, toDateTimestamp } from '../cascade/expression/evaluator'
 
 export class Validate {
   private draw: Draw
@@ -45,6 +46,14 @@ export class Validate {
     const seen = new Set<object>()
     const walk = (elementList: IElement[]) => {
       for (const element of elementList) {
+        if (
+          element.hide ||
+          element.area?.hide ||
+          element.control?.hide ||
+          isElementTraceDeleted(element)
+        ) {
+          continue
+        }
         if (element.type === ElementType.TABLE) {
           for (const tr of element.trList || []) {
             for (const td of tr.tdList) walk(td.value)
@@ -77,11 +86,6 @@ export class Validate {
       return { codes: value ? value.split(',') : [] }
     }
     return { text: value, isDate: type === ControlType.DATE }
-  }
-
-  private isHidden(controlElement: IElement): boolean {
-    // 控件级隐藏或元素级（标题区间）隐藏
-    return Boolean(controlElement.control?.hide || controlElement.hide)
   }
 
   private t(path: string, params?: Record<string, string | number>): string {
@@ -165,15 +169,19 @@ export class Validate {
     }
     // DATE 范围
     if (control.type === ControlType.DATE && text) {
+      const time = control.dateFormat
+        ? parseDateByFormat(text, control.dateFormat)?.getTime()
+        : toDateTimestamp(text)
+      if (time == null) {
+        errors.push(message || this.t('validate.invalidDate'))
+        return
+      }
+      const date = new Date(time)
       // 仅日期的文本按本地零点解析，与 today 保持一致
       const parseDay = (s: string) =>
         s === 'today'
           ? new Date(new Date().toDateString())
           : parseDateByFormat(s, 'yyyy-MM-dd')
-      const date =
-        (control.dateFormat && parseDateByFormat(text, control.dateFormat)) ||
-        parseDay(text) ||
-        new Date(text)
       const { minDate, maxDate } = validation
       if (minDate && date < (parseDay(minDate) || new Date(minDate))) {
         errors.push(
@@ -259,7 +267,6 @@ export class Validate {
     const elements = this.collectControlElements(payload?.zone)
     for (const element of elements) {
       if (!element.control || !element.controlId) continue
-      if (this.isHidden(element)) continue
       const errors: string[] = []
       this.validateControl(element, errors)
       if (errors.length) {

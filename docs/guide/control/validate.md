@@ -38,8 +38,10 @@ interface IControlValidation {
 
 错误文案默认走国际化（语言包 `validate` 节点，支持 `{min}`、`{max}`、`{count}`、`{date}`、`{precision}` 参数插值），可通过 `register.langMap` 覆盖；`validation.message` 配置的自定义文案优先级最高。
 
-::: tip 级联与校验联动
-**隐藏控件不参与校验**——被级联隐藏的必填控件自动豁免。
+配置了 `control.validation` 的日期控件会先检查非空值是否为有效日期，再检查日期范围。指定 `control.dateFormat` 时，控件按该格式解析。格式不符或日期不存在（如 `2025-02-29`）时，默认显示 `validate.invalidDate` 对应的「请输入有效日期」。
+
+::: tip 哪些控件会跳过校验
+隐藏控件（包括被级联隐藏的控件）、隐藏区域内的控件和已留痕删除的控件均跳过校验。仅清空控件值时，必填规则仍然生效。
 :::
 
 ## executeValidate
