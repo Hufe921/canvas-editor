@@ -82,6 +82,32 @@ describe('控件命令', () => {
     }).not.toThrow()
   })
 
+  it('按区域和字段赋值只更新同时匹配的控件', () => {
+    ctx = createTestEditor({
+      data: ['A', 'B'].map(areaId => ({
+        type: ElementType.AREA,
+        areaId,
+        area: {},
+        value: '',
+        valueList: ['name', 'age'].map(conceptId => ({
+          type: ElementType.CONTROL,
+          value: '',
+          control: { type: ControlType.TEXT, conceptId, value: null }
+        }))
+      }))
+    })
+    const { command } = ctx.editor
+    command.executeSetControlValue({
+      areaId: 'A',
+      conceptId: 'name',
+      value: '甲'
+    })
+    const values = (conceptId: string) =>
+      command.getControlValue({ conceptId })!.map(item => item.value)
+    expect(values('name')).toEqual(['甲', null])
+    expect(values('age')).toEqual([null, null])
+  })
+
   it('executeSetControlValue isOverwrite 为 false 时不覆盖已有值', () => {
     ctx = createTestEditor({
       data: [

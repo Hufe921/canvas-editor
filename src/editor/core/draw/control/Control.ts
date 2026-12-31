@@ -1359,13 +1359,14 @@ export class Control {
           }
         }
         if (!element.control) continue
-        // 获取设置值优先id、conceptId、areaId并于groupId组合设置
+        // 至少指定一个定位条件，且所有传入条件都要匹配
         const payloadItem = payload.find(
           p =>
+            (p.id || p.conceptId || p.areaId) &&
             (!p.groupId || p.groupId === element.control?.groupId) &&
-            ((p.id && element.controlId === p.id) ||
-              (p.conceptId && element.control!.conceptId === p.conceptId) ||
-              (p.areaId && element.areaId === p.areaId))
+            (!p.id || element.controlId === p.id) &&
+            (!p.conceptId || element.control?.conceptId === p.conceptId) &&
+            (!p.areaId || element.areaId === p.areaId)
         )
         if (!payloadItem) continue
         const {
