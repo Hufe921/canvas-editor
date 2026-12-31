@@ -2185,6 +2185,7 @@ export class Draw {
         } = elementPosition
         if (curRow.direction) element.bidiLevel = bidiLevel
         const preElement = curRow.elementList[j - 1]
+        let tableTop: number | undefined
         // 元素绘制
         if (
           (element.hide ||
@@ -2219,7 +2220,7 @@ export class Draw {
           this.textParticle.complete()
         } else if (element.type === ElementType.TABLE) {
           // 表格可视顶部：独占行表格贴行顶，非独占行表格按行内盒子垂直对齐定位
-          const tableTop = y + getTableTopOffset(element, elementPosition)
+          tableTop = y + getTableTopOffset(element, elementPosition)
           if (isCrossRowCol) {
             // 非独占行表格与文字同行，不覆盖同行文字已记录的选区起点
             if (!getIsEmbedTable(element)) {
@@ -2494,6 +2495,7 @@ export class Draw {
           curRow,
           metrics,
           offsetY,
+          tableTop,
           scale
         })
         // 选区记录

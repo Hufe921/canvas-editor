@@ -7,6 +7,7 @@ import { CanvasRenderer } from '@/editor/core/render/canvas/CanvasRenderer'
 import { mergeOption } from '@/editor/utils/option'
 import { formatElementList } from '@/editor/utils/element'
 import { ElementType } from '@/editor/dataset/enum/Element'
+import { BackendType, EditorMode } from '@/editor/dataset/enum/Editor'
 import { ZERO } from '@/editor/dataset/constant/Common'
 import { IElement } from '@/editor/interface/Element'
 import { ITr } from '@/editor/interface/table/Tr'
@@ -314,6 +315,32 @@ describe('表格跨页渲染层拆分', () => {
     expect(
       elementList.some(element => element.type === ElementType.TABLE)
     ).toBe(false)
+  })
+
+  it('留痕删除保留表格和单元格记录，删除线位于表格中央', () => {
+    const draw = renderMain([buildTable(1)], { trace: { disabled: false } })
+    const index = draw.getOriginalElementList().findIndex(e => e.trList)
+    draw.getPosition().setPositionContext({
+      isTable: true,
+      index,
+      trIndex: 0,
+      tdIndex: 0
+    })
+    draw.getTableOperate().deleteTable()
+    const table = draw.getOriginalElementList()[index]
+    expect(table.trace?.at(-1)?.type).toBe('deleted')
+    const cell = table.trList![0].tdList[0]
+    expect(cell.value[0].trace?.at(-1)?.type).toBe('deleted')
+    draw.setMode(EditorMode.TRACE)
+    draw.setBackend(BackendType.SVG)
+    const pos = draw.getPosition().getOriginalPositionList()[index]
+    const [x, y] = pos.coordinate.leftTop
+    const mid = y + pos.metrics.height / 2 + 0.5
+    const color = draw.getOptions().trace.deleteColor
+    const line = draw.getPage(0).querySelector(`path[stroke="${color}"]`)
+    expect(line?.getAttribute('d')).toBe(
+      `M ${x} ${mid} L ${x + pos.metrics.width} ${mid}`
+    )
   })
 
   it('续页片段内可命中单元格', () => {

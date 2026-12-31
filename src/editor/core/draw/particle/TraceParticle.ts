@@ -24,6 +24,7 @@ interface ITraceRenderContext {
   curRow: IRow
   metrics: IElementMetrics
   offsetY: number
+  tableTop?: number
   scale: number
 }
 
@@ -193,7 +194,16 @@ export class TraceParticle {
     }
     const { hasInsert, hasDelete } = this._getTraceFlags(element)
     // 删除痕迹：累积中划线段
-    if (hasDelete) {
+    if (hasDelete && context.tableTop !== undefined) {
+      // 表格按当前可视片段居中，与同行文字分开绘制。
+      this._flushStrikeout(ctx, scale)
+      this.strikeoutState = {
+        x,
+        y: context.tableTop + metrics.height / 2 + 0.5,
+        width: metrics.width
+      }
+      this._flushStrikeout(ctx, scale)
+    } else if (hasDelete) {
       const standardMetrics = this.draw
         .getTextMeasurer()
         .measureBasis(this.draw.getElementFont(element))

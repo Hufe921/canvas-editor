@@ -509,7 +509,7 @@ export class TableOperate {
         ? { ...parent, isTable: true, index, tablePath: tablePath.slice(0, -1) }
         : { isTable: false, index: curIndex }
     )
-    this.draw.getElementList().splice(deleteStartIndex, 1)
+    this.draw.deleteElementList(this.draw.getElementList(), deleteStartIndex)
     this.range.setRange(curIndex, curIndex)
     this.draw.render({ curIndex })
     if (!parent) this.tableTool.dispose()
