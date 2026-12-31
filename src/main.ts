@@ -1761,6 +1761,13 @@ window.onload = function () {
       searchResultDom.innerText = ''
     }
   }
+  instance.eventBus.on('zoneChange', setSearchResult)
+  instance.eventBus.on('rangeChange', () => {
+    if (searchSelectionInputDom.checked) nextTick(setSearchResult)
+  })
+  instance.eventBus.on('contentChange', () => {
+    if (searchInputDom.value) setSearchResult()
+  })
   searchDom.onclick = function () {
     console.log('search')
     searchCollapseDom.style.display = 'block'
@@ -1806,7 +1813,7 @@ window.onload = function () {
     function () {
       const searchValue = searchInputDom.value
       const replaceValue = replaceInputDom.value
-      if (searchValue && searchValue !== replaceValue) {
+      if (searchValue) {
         instance.command.executeReplace(replaceValue)
       }
     }
@@ -3126,8 +3133,7 @@ window.onload = function () {
         searchDom.click()
         if (text) {
           searchInputDom.value = text
-          instance.command.executeSearch(text)
-          setSearchResult()
+          emitSearch()
         }
       }
     },

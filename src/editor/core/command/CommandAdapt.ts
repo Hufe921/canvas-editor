@@ -1547,7 +1547,10 @@ export class CommandAdapt {
 
   public search(payload: string | null, options?: ISearchOption) {
     this.searchManager.setSearchKeyword(payload, options)
+    // 搜索重绘时保留搜索框焦点，避免后续输入覆盖编辑器选区。
     this.draw.render({
+      isSetCursor: false,
+      isFocusSelection: false,
       isSubmitHistory: false
     })
   }
@@ -1577,6 +1580,7 @@ export class CommandAdapt {
     if (index === null) return
     this.draw.render({
       isSetCursor: false,
+      isFocusSelection: false,
       isSubmitHistory: false,
       isCompute: false,
       isLazy: false
@@ -1588,6 +1592,7 @@ export class CommandAdapt {
     if (index === null) return
     this.draw.render({
       isSetCursor: false,
+      isFocusSelection: false,
       isSubmitHistory: false,
       isCompute: false,
       isLazy: false
@@ -2068,8 +2073,8 @@ export class CommandAdapt {
     const rangeList = this.getKeywordRangeList(payload)
     if (!rangeList.length) return null
     const searchResultContextList: ISearchResultContext[] = []
-    const positionList = this.position.getOriginalMainPositionList()
-    const elementList = this.draw.getOriginalMainElementList()
+    const positionList = this.position.getOriginalPositionList()
+    const elementList = this.draw.getOriginalElementList()
     for (let r = 0; r < rangeList.length; r++) {
       const range = rangeList[r]
       const { startIndex, endIndex, tableId, startTrIndex, startTdIndex } =

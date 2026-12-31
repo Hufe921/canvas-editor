@@ -6,6 +6,7 @@ import { IRow, IRowComputeState, IRowElement } from './Row'
 export interface IDrawOption {
   curIndex?: number
   isSetCursor?: boolean
+  isFocusSelection?: boolean
   isSubmitHistory?: boolean
   isCompute?: boolean
   isLazy?: boolean

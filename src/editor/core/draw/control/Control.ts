@@ -679,6 +679,11 @@ export class Control {
     // 格式化回调数据
     const controlValue =
       options?.controlValue || this.getControlElementList(options?.context)
+    // 批量替换后光标可能移出控件，失焦前同步当前控件的值。
+    const activeControlId = this.activeControl?.getElement().controlId
+    if (activeControlId && controlValue[0]?.controlId === activeControlId) {
+      this.activeControlValue = controlValue
+    }
     let control: IControl
     if (controlValue?.length) {
       control = zipElementList(controlValue)[0].control!

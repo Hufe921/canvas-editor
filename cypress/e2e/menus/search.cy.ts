@@ -11,6 +11,23 @@ describe('菜单-搜索', () => {
   const replaceText = 'replace'
   const type: ElementType = <ElementType>'table'
 
+  it('选区内忽略大小写替换时保留搜索框焦点', () => {
+    cy.getEditor().then(({ command }: Editor) => {
+      command.executeSetValue({ main: [{ value: 'CAT CAT' }] })
+      command.executeSetRange(0, 3)
+    })
+    cy.get('.menu-item__search').click()
+    cy.get('#option-selection').check()
+    cy.get('.menu-item__search__collapse__search input')
+      .type('cat')
+      .should('have.value', 'cat')
+    cy.get('.menu-item__search__collapse__replace input').type('cat')
+    cy.get('.menu-item__search__collapse__replace button').click()
+    cy.getEditor().then(({ command }: Editor) => {
+      expect(command.getText().main).to.equal('cat CAT')
+    })
+  })
+
   it('搜索', () => {
     cy.getEditor().then((editor: Editor) => {
       editor.command.executeSelectAll()

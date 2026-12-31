@@ -1254,6 +1254,23 @@ export class Draw {
     }
   }
 
+  public canDeleteElement(element: IElement, tdDeletable?: boolean) {
+    const { group, modeRule } = this.options
+    return (
+      element.hide ||
+      element.control?.hide ||
+      element.area?.hide ||
+      (tdDeletable !== false &&
+        element.control?.deletable !== false &&
+        (!element.controlId ||
+          this.mode !== EditorMode.FORM ||
+          !modeRule[this.mode].controlDeletableDisabled) &&
+        element.title?.deletable !== false &&
+        (group.deletable !== false || !element.groupIds?.length) &&
+        (element.area?.deletable !== false || element.areaIndex !== 0))
+    )
+  }
+
   public spliceElementList(
     elementList: IElement[],
     start: number,
@@ -1268,7 +1285,6 @@ export class Draw {
       items?.length ?? 0
     )
     const { isIgnoreDeletedRule = false } = options || {}
-    const { group, modeRule } = this.options
     if (deleteCount > 0) {
       // 当最后元素与开始元素列表信息不一致时：清除当前列表信息
       const endIndex = start + deleteCount
@@ -1324,20 +1340,7 @@ export class Draw {
             deleteIndex--
             continue
           }
-          if (
-            deleteElement?.hide ||
-            deleteElement?.control?.hide ||
-            deleteElement?.area?.hide ||
-            (tdDeletable !== false &&
-              deleteElement?.control?.deletable !== false &&
-              (!deleteElement.controlId ||
-                this.mode !== EditorMode.FORM ||
-                !modeRule[this.mode].controlDeletableDisabled) &&
-              deleteElement?.title?.deletable !== false &&
-              (group.deletable !== false || !deleteElement.groupIds?.length) &&
-              (deleteElement?.area?.deletable !== false ||
-                deleteElement?.areaIndex !== 0))
-          ) {
+          if (this.canDeleteElement(deleteElement, tdDeletable)) {
             elementList.splice(deleteIndex, 1)
           }
           deleteIndex--
@@ -2956,6 +2959,7 @@ export class Draw {
     const {
       isSubmitHistory = true,
       isSetCursor = true,
+      isFocusSelection = true,
       isCompute = true,
       isLazy = true,
       isInit = false,
@@ -3063,11 +3067,6 @@ export class Draw {
       this.textBox.compute(!!incrementalResult)
       this.shape.compute()
       if (!this.isPrintMode()) {
-        // 搜索信息
-        const searchKeyword = this.search.getSearchKeyword()
-        if (searchKeyword) {
-          this.search.compute(searchKeyword)
-        }
         // 控件关键词高亮
         this.control.computeHighlightList()
       }
@@ -3076,6 +3075,7 @@ export class Draw {
         this.graffiti.compute()
       }
     }
+    if (!this.isPrintMode()) this.search.refresh(isCompute)
     // 清除光标等副作用
     this.imageObserver.clearAll()
     this.cursor.recoveryCursor()
@@ -3129,7 +3129,7 @@ export class Draw {
     // 光标重绘
     if (isSetCursor) {
       curIndex = this.setCursor(curIndex)
-    } else if (this.range.getIsSelection()) {
+    } else if (isFocusSelection && this.range.getIsSelection()) {
       // 存在选区时仅定位避免事件无法捕获
       this.cursor.focus()
     }
