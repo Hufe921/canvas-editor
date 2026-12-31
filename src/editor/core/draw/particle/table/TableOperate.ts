@@ -499,18 +499,20 @@ export class TableOperate {
   public deleteTable() {
     const positionContext = this.position.getPositionContext()
     if (!positionContext.isTable) return
-    const originalElementList = this.draw.getOriginalElementList()
-    // 数据层始终为单一表格（跨页仅在渲染层拆分），直接删除即可
-    const deleteStartIndex = positionContext.index!
-    originalElementList.splice(deleteStartIndex, 1)
+    // 先回到父单元格，再按当前表格在父级中的索引删除
+    const { index, tablePath = [] } = positionContext
+    const parent = tablePath.at(-2)
+    const deleteStartIndex = tablePath.at(-1)?.index ?? index!
     const curIndex = deleteStartIndex - 1
-    this.position.setPositionContext({
-      isTable: false,
-      index: curIndex
-    })
+    this.position.setPositionContext(
+      parent
+        ? { ...parent, isTable: true, index, tablePath: tablePath.slice(0, -1) }
+        : { isTable: false, index: curIndex }
+    )
+    this.draw.getElementList().splice(deleteStartIndex, 1)
     this.range.setRange(curIndex, curIndex)
     this.draw.render({ curIndex })
-    this.tableTool.dispose()
+    if (!parent) this.tableTool.dispose()
   }
 
   public mergeTableCell() {

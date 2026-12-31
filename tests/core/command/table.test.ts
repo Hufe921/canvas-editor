@@ -55,7 +55,7 @@ describe('表格与分隔命令', () => {
     expect(data?.some((e: any) => e.type === 'pageBreak')).toBe(true)
   })
 
-  it('嵌套表格点击可定位到最内层单元格', () => {
+  it('嵌套表格点击定位到最内层单元格，删除后回到父单元格', () => {
     const container = document.createElement('div')
     document.body.appendChild(container)
     const options = mergeOption({ width: 794, height: 1123 })
@@ -72,6 +72,7 @@ describe('表格与分隔命令', () => {
                 colspan: 1,
                 rowspan: 1,
                 value: [
+                  { value: '外' },
                   {
                     type: 'table' as any,
                     value: '',
@@ -138,6 +139,12 @@ describe('表格与分隔命令', () => {
     expect(draw.getPosition().getCursorPosition()).toBe(
       innerTable.trList![0].tdList[0].positionList![result!.tdValueIndex!]
     )
+
+    draw.getTableOperate().deleteTable()
+    expect(originalElementList[outerTableIndex]).toBe(outerTable)
+    expect(draw.getTd()).toBe(outerTable.trList![0].tdList[0])
+    expect(draw.getElementList().slice(1)).toMatchObject([{ value: '外' }])
+    expect(draw.getPosition().getCursorPosition()?.index).toBe(1)
 
     draw.destroy()
     container.remove()
