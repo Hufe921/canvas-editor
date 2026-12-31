@@ -589,6 +589,35 @@ describe('getTextFromElementList', () => {
     expect(result).toContain('hello')
     expect(result).toContain('world')
   })
+
+  const createControl = (value: IElement[]): IElement => ({
+    type: ElementType.CONTROL,
+    value: '',
+    control: { type: ControlType.TEXT, value, preText: '<', postText: '>' }
+  })
+
+  it('控件值包含多种样式时提取完整文本', () => {
+    const control = createControl([
+      { value: 'John ' },
+      { value: 'Smith', bold: true },
+      { value: '', type: ElementType.TAB },
+      { value: 'MD' }
+    ])
+    expect(getTextFromElementList([control])).toBe('<John Smith\tMD>')
+  })
+
+  it('提取嵌套控件文本', () => {
+    const control = createControl([
+      { value: 'a' },
+      createControl([{ value: 'b' }]),
+      { value: 'c' }
+    ])
+    expect(getTextFromElementList([control])).toBe('<a<b>c>')
+  })
+
+  it('控件值为空时不输出前后文本', () => {
+    expect(getTextFromElementList([createControl([])])).toBe('')
+  })
 })
 
 describe('createDomFromElementList', () => {

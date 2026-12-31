@@ -48,6 +48,30 @@ describe('控件命令', () => {
     }).not.toThrow()
   })
 
+  it('控件部分文字加粗后 getText 返回完整控件值', () => {
+    ctx = createTestEditor({
+      data: [
+        { value: 'Name: ' },
+        {
+          type: ElementType.CONTROL,
+          value: '',
+          control: {
+            type: ControlType.TEXT,
+            value: [{ value: 'John Smith' }]
+          }
+        },
+        { value: '.' }
+      ]
+    })
+    const { command } = ctx.editor
+    expect(command.getText().main).toBe('Name: John Smith.')
+    // Smith
+    command.executeSetRange(12, 17)
+    expect(command.getRangeText()).toBe('Smith')
+    command.executeBold()
+    expect(command.getText().main).toBe('Name: John Smith.')
+  })
+
   it('executeSetControlValue 空操作不抛错', () => {
     ctx = createTestEditor()
     expect(() => {
