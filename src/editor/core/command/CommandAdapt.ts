@@ -2249,8 +2249,8 @@ export class CommandAdapt {
           }
         }
         if (
-          (id && element.id === id) ||
-          (conceptId && element.conceptId === conceptId)
+          (!id || element.id === id) &&
+          (!conceptId || element.conceptId === conceptId)
         ) {
           updateElementInfoList.push({
             elementList,
@@ -2331,8 +2331,8 @@ export class CommandAdapt {
           }
         }
         if (
-          (id && element.id === id) ||
-          (conceptId && element.conceptId === conceptId)
+          (!id || element.id === id) &&
+          (!conceptId || element.conceptId === conceptId)
         ) {
           isExistDelete = true
           const length = elementList.length

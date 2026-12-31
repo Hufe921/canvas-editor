@@ -1358,7 +1358,7 @@ export class Control {
             }
           }
         }
-        if (!element.control) continue
+        if (!element.control || isElementTraceDeleted(element)) continue
         // 至少指定一个定位条件，且所有传入条件都要匹配
         const payloadItem = payload.find(
           p =>

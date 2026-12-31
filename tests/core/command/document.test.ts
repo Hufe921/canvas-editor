@@ -49,6 +49,22 @@ describe('文档级命令', () => {
     iframe.remove()
   })
 
+  it('更新和删除元素时同时匹配 id 和 conceptId', () => {
+    ctx = createTestEditor({
+      data: [
+        { id: 'a', conceptId: 'price', value: '甲' },
+        { id: 'b', conceptId: 'price', value: '乙' }
+      ]
+    })
+    const { command } = ctx.editor
+    const target = { id: 'a', conceptId: 'price' }
+    command.executeUpdateElementById({ ...target, properties: { bold: true } })
+    expect(command.getElementById(target)[0].bold).toBe(true)
+    expect(command.getElementById({ id: 'b' })[0].bold).toBeFalsy()
+    command.executeDeleteElementById(target)
+    expect(command.getText().main).toBe('乙')
+  })
+
   it('留痕开启时按 id 删除元素保留删除记录', () => {
     ctx = createTestEditor({
       data: [{ id: 'trace-delete', value: 'A' }],

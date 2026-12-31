@@ -82,6 +82,23 @@ describe('控件命令', () => {
     }).not.toThrow()
   })
 
+  it('同一字段赋值时跳过留痕删除的控件', () => {
+    ctx = createTestEditor({
+      options: { trace: { disabled: false } },
+      data: ['a', 'b'].map(controlId => ({
+        type: ElementType.CONTROL,
+        controlId,
+        value: '',
+        control: { type: ControlType.TEXT, conceptId: 'name', value: null }
+      }))
+    })
+    const { command } = ctx.editor
+    command.executeRemoveControl({ id: 'a' })
+    command.executeSetControlValue({ conceptId: 'name', value: '甲' })
+    expect(command.getControlValue({ id: 'a' })).toEqual([])
+    expect(command.getText().main).toBe('甲')
+  })
+
   it('按区域和字段赋值只更新同时匹配的控件', () => {
     ctx = createTestEditor({
       data: ['A', 'B'].map(areaId => ({
