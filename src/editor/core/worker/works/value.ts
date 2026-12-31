@@ -1,18 +1,18 @@
 import { IGetValueOption } from '../../../interface/Draw'
 import { IEditorData } from '../../../interface/Editor'
 import { zipElementList } from '../../../utils/element'
+import { createWorkerHandler } from '../WorkerClient'
 
-interface IGetValueWorkerOption {
+export interface IGetValueWorkerOption {
   data: Required<IEditorData>
-  options: IGetValueOption
+  options?: IGetValueOption
 }
 
-onmessage = evt => {
-  const payload = <IGetValueWorkerOption>evt.data
+onmessage = createWorkerHandler((payload: IGetValueWorkerOption) => {
   const { options, data } = payload
   const { extraPickAttrs = [] } = options || {}
 
-  const editorData: IEditorData = {
+  return {
     header: zipElementList(data.header, {
       extraPickAttrs,
       isClone: false
@@ -27,6 +27,4 @@ onmessage = evt => {
       isClone: false
     })
   }
-
-  postMessage(editorData)
-}
+})

@@ -356,6 +356,22 @@ describe('值操作', () => {
 
   const text = 'canvas-editor'
 
+  it('getValueAsync 并发读取返回各自调用时的正文和配置', () => {
+    cy.getEditor().then(async ({ command }: Editor) => {
+      command.executeSetValue({ main: [{ value: 'A' }] })
+      const first = command.getValueAsync()
+      command.executeSetValue({ main: [{ value: 'B' }] })
+      command.executePageScale(1.25)
+      const second = command.getValueAsync()
+
+      const [a, b] = await Promise.all([first, second])
+      expect(a.data.main[0].value).to.eq('A')
+      expect(a.options.scale).to.eq(1)
+      expect(b.data.main[0].value).to.eq('B')
+      expect(b.options.scale).to.eq(1.25)
+    })
+  })
+
   it('getValue-获取编辑器数据', () => {
     cy.getEditor().then((editor: Editor) => {
       editor.command.executeSelectAll()
