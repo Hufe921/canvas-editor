@@ -113,7 +113,7 @@ export class Area {
         type: ElementType.AREA,
         value: '',
         areaId,
-        valueList: value,
+        valueList: deepClone(value),
         area: deepClone(area)
       }
     ])
@@ -456,7 +456,7 @@ export class Area {
     // 删除旧数据并替换新的格式化数据
     const { positionList } = areaInfo
     const elementList = areaInfo.sourceElementList
-    const valueList = payload.value
+    const valueList = deepClone(payload.value)
     formatElementList(
       [
         {

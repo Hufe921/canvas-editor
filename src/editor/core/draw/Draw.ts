@@ -474,6 +474,7 @@ export class Draw {
   }
 
   public isReadonly() {
+    if (this.isTraceMode()) return true
     if (this.area.getActiveAreaInfo()?.area?.mode) {
       return this.area.isReadonly()
     }
@@ -483,7 +484,6 @@ export class Draw {
       case EditorMode.READONLY:
       case EditorMode.PRINT:
       case EditorMode.GRAFFITI:
-      case EditorMode.TRACE:
         return true
       case EditorMode.FORM:
         return !this.control.getIsRangeWithinControl()

@@ -17,6 +17,19 @@ describe('文档级命令', () => {
     expect(ctx.editor.command.getText().main).toContain('world')
   })
 
+  it('插入和更新区域时复用同一份内容不影响其他区域', () => {
+    ctx = createTestEditor({ data: [] })
+    const { command } = ctx.editor
+    const value = [{ value: '800' }]
+    for (const id of ['a', 'b']) {
+      command.executeInsertArea({ id, area: {}, value })
+      command.executeSetAreaValue({ id, value })
+    }
+    const areas = command.getValue().data.main
+    expect(areas.map(el => el.areaId)).toEqual(['a', 'b'])
+    expect(command.getText().main).toBe('800800')
+  })
+
   it('executeMode readonly 后 executeBold 被忽略', () => {
     ctx = createTestEditor()
     ctx.editor.command.executeFocus()
@@ -40,7 +53,8 @@ describe('文档级命令', () => {
 
   it.each([
     [EditorMode.EDIT, AreaMode.READONLY, '甲\n乙丙\n\n 丁'],
-    [EditorMode.READONLY, AreaMode.EDIT, '甲\n\n 乙丙\n丁']
+    [EditorMode.READONLY, AreaMode.EDIT, '甲\n\n 乙丙\n丁'],
+    [EditorMode.TRACE, AreaMode.EDIT, '甲\n\n 乙丙\n\n 丁']
   ] as const)(
     '文字整理仅修改可编辑内容（%s / %s）',
     (mode, areaMode, expected) => {
