@@ -1,9 +1,32 @@
 import { describe, it, expect, afterEach } from 'vitest'
+import { EditorZone } from '@/editor/dataset/enum/Editor'
 import { createTestEditor } from '../../factories/editor'
 
 describe('成组命令', () => {
   let ctx: ReturnType<typeof createTestEditor>
   afterEach(() => ctx?.destroy())
+
+  it('重载后删除重叠批注只移除指定批注', () => {
+    ctx = createTestEditor({ data: [{ value: '甲乙', groupIds: ['a', 'b'] }] })
+    const { command } = ctx.editor
+    command.executeDeleteGroup('a')
+    expect(command.getValue().data.main[0].groupIds).toEqual(['b'])
+  })
+
+  it('从页眉定位正文批注后在正文输入', () => {
+    ctx = createTestEditor({
+      data: {
+        header: [{ value: '页眉' }],
+        main: [{ value: '正文', groupIds: ['a'] }],
+        footer: []
+      }
+    })
+    const { command } = ctx.editor
+    command.executeSetZone(EditorZone.HEADER)
+    command.executeLocationGroup('a')
+    command.executeInsertElementList([{ value: '新' }])
+    expect(command.getText()).toMatchObject({ header: '页眉', main: '正文新' })
+  })
 
   it('getGroupRectList 返回组矩形列表', () => {
     ctx = createTestEditor()

@@ -2489,7 +2489,7 @@ export class CommandAdapt {
   }
 
   public locationCatalog(titleId: string) {
-    const elementList = this.draw.getOriginalElementList()
+    const elementList = this.draw.getOriginalMainElementList()
 
     function getPosition(
       elementList: IElement[],
@@ -2539,6 +2539,7 @@ export class CommandAdapt {
 
     const context = getPosition(elementList, titleId)
     if (!context) return
+    this.zone.setZone(EditorZone.MAIN)
     const {
       isTable,
       index,
@@ -2705,6 +2706,7 @@ export class CommandAdapt {
       .getGroup()
       .getContextByGroupId(elementList, groupId)
     if (!context) return
+    this.zone.setZone(EditorZone.MAIN)
     const { isTable, index, trIndex, tdIndex, tdId, trId, tableId, endIndex } =
       context
     this.position.setPositionContext({

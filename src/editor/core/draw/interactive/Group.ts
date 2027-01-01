@@ -31,10 +31,7 @@ export class Group {
     if (!selection) return null
     const groupId = getUUID()
     selection.forEach(el => {
-      if (!Array.isArray(el.groupIds)) {
-        el.groupIds = []
-      }
-      el.groupIds.push(groupId)
+      el.groupIds = [...(el.groupIds || []), groupId]
     })
     this.draw.render({
       isSetCursor: false,
@@ -83,13 +80,9 @@ export class Group {
     if (!groupElementList.length) return
     for (let e = 0; e < groupElementList.length; e++) {
       const element = groupElementList[e]
-      const groupIds = element.groupIds!
-      const groupIndex = groupIds.findIndex(id => id === groupId)
-      groupIds.splice(groupIndex, 1)
-      // 不包含成组时删除字段，减少存储及内存占用
-      if (!groupIds.length) {
-        delete element.groupIds
-      }
+      const groupIds = element.groupIds!.filter(id => id !== groupId)
+      if (groupIds.length) element.groupIds = groupIds
+      else delete element.groupIds
     }
     this.draw.render({
       isSetCursor: false,
