@@ -72,6 +72,30 @@ describe('控件命令', () => {
     expect(command.getText().main).toBe('Name: John Smith.')
   })
 
+  it('定位嵌套表格中的控件后只向内层控件输入', () => {
+    const table = (...rows: IElement[][]): IElement => ({
+      type: ElementType.TABLE,
+      value: '',
+      trList: rows.map(value => ({
+        height: 42,
+        tdList: [{ colspan: 1, rowspan: 1, value }]
+      }))
+    })
+    const control: IElement = {
+      type: ElementType.CONTROL,
+      controlId: 'name',
+      value: '',
+      control: { type: ControlType.TEXT, value: [{ value: '甲' }] }
+    }
+    const inner = table([{ value: '表头' }], [control])
+    ctx = createTestEditor({ data: [table([{ value: '外层' }, inner])] })
+    const { command } = ctx.editor
+    command.executeLocationControl('name')
+    command.executeInsertElementList([{ value: '新' }])
+    expect(command.getControlValue({ id: 'name' })?.[0].value).toBe('新甲')
+    expect(command.getText().main.replace(/\s/g, '')).toBe('外层表头新甲')
+  })
+
   it('executeSetControlValue 空操作不抛错', () => {
     ctx = createTestEditor()
     expect(() => {

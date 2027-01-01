@@ -2811,16 +2811,22 @@ export class CommandAdapt {
               const td = tr.tdList[d]
               const locationContext = location(td.value, zone)
               if (locationContext) {
+                const { tablePath = [] } = locationContext.positionContext
+                tablePath.unshift({
+                  index: i - 1,
+                  trIndex: r,
+                  tdIndex: d,
+                  tdId: td.id,
+                  trId: tr.id,
+                  tableId: element.id
+                })
                 return {
                   ...locationContext,
                   positionContext: {
+                    ...tablePath.at(-1),
                     isTable: true,
                     index: i - 1,
-                    trIndex: r,
-                    tdIndex: d,
-                    tdId: td.id,
-                    trId: tr.id,
-                    tableId: element.id
+                    tablePath
                   }
                 }
               }
