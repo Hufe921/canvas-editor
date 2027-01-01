@@ -1490,6 +1490,9 @@ export function createDomFromElementList(
           tableDom.append(trDom)
         }
         clipboardDom.append(tableDom)
+      } else if (element.type === ElementType.AREA) {
+        const childDom = createDomFromElementList(element.valueList!, options)
+        while (childDom.firstChild) clipboardDom.append(childDom.firstChild)
       } else if (element.type === ElementType.HYPERLINK) {
         const a = document.createElement('a')
         a.innerText = element.valueList!.map(v => v.value).join('')
@@ -2065,6 +2068,7 @@ export function getTextFromElementList(
       } else if (element.type === ElementType.HYPERLINK) {
         text += element.valueList!.map(v => v.value).join('')
       } else if (
+        element.type === ElementType.AREA ||
         element.type === ElementType.TITLE ||
         element.type === ElementType.TEXT_BOX ||
         element.type === ElementType.SHAPE

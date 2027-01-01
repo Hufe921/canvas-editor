@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { ControlType, ElementType } from '@/editor'
+import { ControlType, ElementType, type IElement } from '@/editor'
 import { createTestEditor } from '../../factories/editor'
 
 describe('Getter 命令', () => {
@@ -37,6 +37,29 @@ describe('Getter 命令', () => {
     expect(command.getValue().data.main[1].valueList).toEqual([
       { value: '100' }
     ])
+  })
+
+  it('纯文本和 HTML 保留区域与表格相互嵌套的内容', () => {
+    const area = (child: IElement): IElement => ({
+      type: ElementType.AREA,
+      value: '',
+      valueList: [child]
+    })
+    const table = (child: IElement): IElement => ({
+      type: ElementType.TABLE,
+      value: '',
+      trList: [
+        { height: 42, tdList: [{ colspan: 1, rowspan: 1, value: [child] }] }
+      ]
+    })
+    ctx = createTestEditor({
+      data: [table(area({ value: '甲' })), area(table({ value: '乙' }))]
+    })
+    const { command } = ctx.editor
+    const html = document.createElement('div')
+    html.innerHTML = command.getHTML().main
+    expect(html.textContent).toBe('甲乙')
+    expect(command.getText().main.replace(/\s/g, '')).toBe('甲乙')
   })
 
   it('纯文本包含控件的所有格式片段，前后文本只输出一次', () => {
