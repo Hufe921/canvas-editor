@@ -2580,18 +2580,22 @@ export class CommandAdapt {
   }
 
   public wordTool() {
+    if (this.draw.isReadonly()) return
     const elementList = this.draw.getMainElementList()
     let isApply = false
+    let isLineStart = false
     for (let i = 0; i < elementList.length; i++) {
       const element = elementList[i]
+      if (isElementTraceDeleted(element)) continue
       // 删除空行、行首空格
-      if (element.value === ZERO) {
-        while (i + 1 < elementList.length) {
-          const nextElement = elementList[i + 1]
-          if (nextElement.value !== ZERO && nextElement.value !== NBSP) break
-          elementList.splice(i + 1, 1)
-          isApply = true
-        }
+      if (isLineStart && (element.value === ZERO || element.value === NBSP)) {
+        const length = elementList.length
+        const deleted = this.draw.deleteElementList(elementList, i)
+        if (elementList.length < length) i--
+        else if (!deleted.length) continue
+        isApply = true
+      } else {
+        isLineStart = element.value === ZERO
       }
     }
     if (!isApply) {

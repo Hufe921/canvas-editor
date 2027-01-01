@@ -26,6 +26,28 @@ describe('文档级命令', () => {
     expect(data?.some((e: any) => e.bold)).toBe(false)
   })
 
+  it('只读模式下文字整理不修改正文', () => {
+    const value = '甲\n\n 乙'
+    ctx = createTestEditor({
+      data: [{ value }],
+      options: { mode: EditorMode.READONLY }
+    })
+    ctx.editor.command.executeWordTool()
+    expect(ctx.editor.command.getText().main).toBe(value)
+  })
+
+  it.each([true, false])('文字整理保留行内空格，留痕开启为 %s', trace => {
+    ctx = createTestEditor({ data: [{ value: '甲\n\n  乙 丙' }] })
+    const { command } = ctx.editor
+    command.executeToggleTrace(trace)
+    command.executeWordTool()
+    expect(command.getText().main).toBe('甲\n乙 丙')
+    const deleted = command
+      .getValue()
+      .data.main.filter(el => el.trace?.at(-1)?.type === TraceType.DELETED)
+    expect(deleted.map(el => el.value).join('')).toBe(trace ? '\n  ' : '')
+  })
+
   it('executePageScaleAdd / Recovery 改变 scale', () => {
     ctx = createTestEditor()
     const before = ctx.editor.command.getOptions().scale
