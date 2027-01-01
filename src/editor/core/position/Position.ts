@@ -747,6 +747,7 @@ export class Position {
         if (
           element.type === ElementType.TABLE &&
           !element.hide &&
+          (!element.area?.hide || this.draw.isAreaHideDisabled()) &&
           !traceParticle.isTraceHidden(element)
         ) {
           const tdPaddingWidth = tdPadding[1] + tdPadding[3]

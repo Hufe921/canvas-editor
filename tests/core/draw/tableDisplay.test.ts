@@ -557,6 +557,20 @@ describe('表格排版方式命令与交互', () => {
     )
   }
 
+  it('含表格的隐藏区域重载后可重新显示', () => {
+    ctx = createTestEditor()
+    const { command } = ctx.editor
+    const table = buildTable(1)
+    table.trList![0].tdList[0].value = [{ value: '内容' }]
+    command.executeInsertArea({ id: 'a', area: {}, value: [table] })
+    command.executeSetAreaProperties({ id: 'a', properties: { hide: true } })
+    command.executeSetValue(command.getValue().data)
+    command.executeSearch('内容')
+    expect(command.getSearchNavigateInfo()?.count || 0).toBe(0)
+    command.executeSetAreaProperties({ id: 'a', properties: { hide: false } })
+    expect(command.getSearchNavigateInfo()?.count).toBe(1)
+  })
+
   it('executeInsertTable 默认独占行并占满上下文宽度', () => {
     ctx = createTestEditor()
     ctx.editor.command.executeFocus()

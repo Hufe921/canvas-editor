@@ -2572,6 +2572,7 @@ export class Draw {
         if (
           element.type === ElementType.TABLE &&
           !element.hide &&
+          (!element.area?.hide || this.isAreaHideDisabled()) &&
           !this.traceParticle.isTraceHidden(element)
         ) {
           const tdPaddingWidth = tdPadding[1] + tdPadding[3]
