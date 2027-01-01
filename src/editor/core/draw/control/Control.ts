@@ -1069,7 +1069,7 @@ export class Control {
         if (curElement.controlId !== startElement.controlId) break
         if (curElement.controlComponent === ControlComponent.PLACEHOLDER) {
           // 删除占位符时替换前一个历史记录
-          if (!isHasSubmitHistory) {
+          if (!isHasSubmitHistory && context.isSubmitHistory !== false) {
             isHasSubmitHistory = true
             this.draw.getHistoryManager().popUndo()
             this.draw.submitHistory(startIndex)
@@ -1312,7 +1312,7 @@ export class Control {
     return result
   }
 
-  public setValueListById(payload: ISetControlValueOption[]) {
+  public setValueListById(payload: ISetControlValueOption[], isRender = true) {
     if (!payload.length) return
     // 收集缺宽高的图片
     const unsizedImageList: IElement[] = []
@@ -1331,14 +1331,14 @@ export class Control {
     // 缺宽高的图片先并行加载原始尺寸，全部就绪后写入并统一渲染一次
     if (unsizedImageList.length) {
       Promise.all(unsizedImageList.map(loadImageSize)).then(() =>
-        this.applyValueList(payload)
+        this.applyValueList(payload, isRender)
       )
       return
     }
-    this.applyValueList(payload)
+    this.applyValueList(payload, isRender)
   }
 
-  private applyValueList(payload: ISetControlValueOption[]) {
+  private applyValueList(payload: ISetControlValueOption[], isRender: boolean) {
     let isExistSet = false
     let isExistSubmitHistory = false
     // 设置值
@@ -1443,7 +1443,8 @@ export class Control {
               }
         const controlContext: IControlContext = {
           range: fakeRange,
-          elementList
+          elementList,
+          isSubmitHistory: isRender && isSubmitHistory
         }
         const controlRule: IControlRuleOption = {
           isIgnoreDisabledRule: true,
@@ -1564,7 +1565,7 @@ export class Control {
     for (const elementList of data) {
       setValue(elementList)
     }
-    if (isExistSet) {
+    if (isExistSet && isRender) {
       // 不保存历史时需清空之前记录，避免还原
       if (!isExistSubmitHistory) {
         this.draw.getHistoryManager().recovery()
@@ -1757,7 +1758,7 @@ export class Control {
       const pageComponentKey = <keyof Omit<IEditorData, 'graffiti'>>key
       const elementList = zipElementList(pageComponentData[pageComponentKey]!, {
         isClassifyArea: true,
-        extraPickAttrs: ['id']
+        extraPickAttrs: ['id', 'controlId']
       })
       pageComponentData[pageComponentKey] = elementList
       formatElementList(elementList, {

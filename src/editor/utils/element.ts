@@ -55,7 +55,7 @@ import {
 import { VerticalAlign } from '../dataset/enum/VerticalAlign'
 import { DeepRequired } from '../interface/Common'
 import { IControlSelect } from '../interface/Control'
-import { IEditorOption } from '../interface/Editor'
+import { IEditorData, IEditorOption } from '../interface/Editor'
 import { IElement, ITraceRecord } from '../interface/Element'
 import { ITd } from '../interface/table/Td'
 import { ITr } from '../interface/table/Tr'
@@ -802,6 +802,24 @@ export function pickElementAttr(
     }
   })
   return element
+}
+
+// 保存文档时保留级联和计算表达式引用的控件 ID
+export function zipEditorData(
+  data: Required<IEditorData>,
+  extraPickAttrs: Array<keyof IElement> = [],
+  isClone = true
+): IEditorData {
+  const options: IZipElementListOption = {
+    extraPickAttrs: ['controlId', ...extraPickAttrs],
+    isClone
+  }
+  return {
+    header: zipElementList(data.header, options),
+    main: zipElementList(data.main, { ...options, isClassifyArea: true }),
+    footer: zipElementList(data.footer, options),
+    graffiti: data.graffiti
+  }
 }
 
 interface IZipElementListOption {

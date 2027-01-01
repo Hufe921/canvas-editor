@@ -189,6 +189,13 @@ describe('表达式 evaluator', () => {
     )
   })
 
+  it('数值运算区分空白和零', () => {
+    const values = { a: { text: '   ' }, b: { text: '0' } }
+    expect(runValue("getValue('a') * 2", values)).toBeNull()
+    expect(runValue("round(getValue('a'))", values)).toBeNull()
+    expect(runValue("getValue('b') * 2", values)).toBe(0)
+  })
+
   it('空操作数与除零得 null', () => {
     expect(
       runValue("getValue('a') + getValue('b')", {
@@ -315,6 +322,8 @@ describe('表达式 evaluator', () => {
 
   it('power / sqrt', () => {
     expect(runValue('power(2, 10)', {})).toBe(1024)
+    expect(runValue('power(0, -1)', {})).toBeNull()
+    expect(runValue('power(10, 400)', {})).toBeNull()
     expect(runValue('sqrt(9)', {})).toBe(3)
     expect(runValue('sqrt(-1)', {})).toBeNull()
     expect(

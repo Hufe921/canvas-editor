@@ -112,7 +112,7 @@ import { Validate } from '../validate/Validate'
 import {
   getSlimCloneElementList,
   pickSurroundElementList,
-  zipElementList
+  zipEditorData
 } from '../../utils/element'
 import { CheckboxParticle } from './particle/CheckboxParticle'
 import { RadioParticle } from './particle/RadioParticle'
@@ -1818,23 +1818,9 @@ export class Draw {
 
   public getValue(options: IGetValueOption = {}): IEditorResult {
     const originData = this.getOriginValue(options)
-    const { extraPickAttrs } = options
-    const data: IEditorData = {
-      header: zipElementList(originData.header, {
-        extraPickAttrs
-      }),
-      main: zipElementList(originData.main, {
-        extraPickAttrs,
-        isClassifyArea: true
-      }),
-      footer: zipElementList(originData.footer, {
-        extraPickAttrs
-      }),
-      graffiti: originData.graffiti
-    }
     return {
       version,
-      data,
+      data: zipEditorData(originData, options.extraPickAttrs),
       options: deepClone(this.options)
     }
   }

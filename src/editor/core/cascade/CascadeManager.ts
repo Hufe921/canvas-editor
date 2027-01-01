@@ -9,6 +9,7 @@ import {
 } from '../../interface/Control'
 import { EventBus } from '../event/eventbus/EventBus'
 import { EventBusMap } from '../../interface/EventBus'
+import { isElementTraceDeleted } from '../../utils/element'
 import { Draw } from '../draw/Draw'
 import { Control } from '../draw/control/Control'
 import { tokenize } from './expression/tokenizer'
@@ -89,8 +90,7 @@ export class CascadeManager {
   private expressionCache: Map<string, IAstNode | null>
   // 控件变化事件先于 contentChange，收集 controlId 和 conceptId 供依赖筛选
   private changedIdentifiers: Set<string>
-  // 重入守卫：compute 回写值会再次触发 contentChange / 显式调用，
-  // 执行中仅置 dirty 标记，结束后补跑，避免递归
+  // 执行中再次触发时标记补跑，避免递归
   private isExecuting: boolean
   private needsRerun: boolean
 
@@ -109,6 +109,8 @@ export class CascadeManager {
     // composition（IME 组合）期间不发射，组合结束后随提交渲染触发，
     // 正好避免对拼音中间态求值；级联自身的效果渲染不触发此事件
     this.eventBus.on('controlContentChange', payload => {
+      // 计算回写的依赖已在当前轮次传递
+      if (this.isExecuting) return
       this.changedIdentifiers.add(payload.controlId)
       if (payload.control.conceptId) {
         this.changedIdentifiers.add(payload.control.conceptId)
@@ -210,6 +212,7 @@ export class CascadeManager {
     const seen = new Set<object>()
     const walk = (elementList: IElement[]) => {
       for (const element of elementList) {
+        if (isElementTraceDeleted(element)) continue
         if (element.type === ElementType.TABLE) {
           for (const tr of element.trList || []) {
             for (const td of tr.tdList) walk(td.value)
@@ -523,9 +526,6 @@ export class CascadeManager {
   }
 
   // compute 表达式求值并批量回写控件值（结果与当前值不同才写）
-  // 历史处理：setValueListById 的 isSubmitHistory:false 路径会 recovery()
-  // 清空全部 undo 栈（HistoryManager.recovery），故按默认提交历史写入后
-  // popUndo 弹出——净效果：值写入但不产生用户可撤销的记录
   private applyComputes(computes: ICompiledCompute[]): Set<string> {
     const payload: { id: string; value: string | null }[] = []
     const changedIdentifiers = new Set<string>()
@@ -549,10 +549,8 @@ export class CascadeManager {
       changedIdentifiers.add(compute.controlId)
       if (compute.conceptId) changedIdentifiers.add(compute.conceptId)
     }
-    if (payload.length) {
-      this.control.setValueListById(payload)
-      this.draw.getHistoryManager().popUndo()
-    }
+    // 由级联统一渲染，避免提交计算结果时清空重做栈
+    if (payload.length) this.control.setValueListById(payload, false)
     return changedIdentifiers
   }
 

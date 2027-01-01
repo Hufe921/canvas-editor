@@ -191,6 +191,7 @@ export interface IControlInstance {
 export interface IControlContext {
   range?: IRange
   elementList?: IElement[]
+  isSubmitHistory?: boolean
 }
 
 export interface IControlRuleOption {

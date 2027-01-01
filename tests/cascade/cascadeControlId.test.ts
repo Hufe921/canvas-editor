@@ -68,6 +68,32 @@ describe('级联按 controlId 精确控制', () => {
   let ctx: TestEditorContext
   afterEach(() => ctx?.destroy())
 
+  it('留痕删除控件后不再触发其级联规则', async () => {
+    const data = buildData('0')
+    data[0].control!.cascade![0].expression = "getValue('secondNote') == 'x'"
+    ctx = createTestEditor({ data, options: { trace: { disabled: false } } })
+    const { command } = ctx.editor
+    command.executeRemoveControl({ id: 'c1' })
+    command.executeSetControlValue({ id: 'secondNote', value: 'x' })
+    await waitMacroTask()
+    const first = command
+      .getControlList()
+      .find(el => el.controlId === 'firstNote')
+    expect(first!.control!.disabled).toBeFalsy()
+  })
+
+  it('保存并重新载入后仍能按 controlId 联动', async () => {
+    ctx = createTestEditor({ data: buildData('0') })
+    const { command } = ctx.editor
+    command.executeSetValue(command.getValue().data)
+    command.executeSetControlValue({ id: 'c1', value: '1' })
+    await waitMacroTask()
+    const first = command
+      .getControlList()
+      .find(el => el.controlId === 'firstNote')
+    expect(first?.control?.disabled).toBe(true)
+  })
+
   it('仅禁用 controlId 命中的控件，同 conceptId 控件不受影响', async () => {
     ctx = createTestEditor({
       data: { header: [], main: buildData('1'), footer: [] }

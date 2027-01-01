@@ -163,6 +163,34 @@ describe('compute 计算字段', () => {
     // contentChange 在 nextTick 发射，等待后 BMI 保持一致
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(getControlValue(ctx, 'bmi')).toBe('26.1')
+    ctx.editor.command.executeRedo()
+    await waitMacroTask()
+    expect(getControlValue(ctx, 'weight')).toBe('90')
+    expect(getControlValue(ctx, 'bmi')).toBe('29.4')
+  })
+
+  it('撤销清空操作后，计算回写移除占位符仍可重做', async () => {
+    ctx = createTestEditor({
+      data: [
+        numberControl('cA', 'a', null),
+        numberControl('cB', 'b', null, {
+          placeholder: '请填',
+          compute: "getValue('a') * 2"
+        })
+      ]
+    })
+    const { command } = ctx.editor
+    command.executeSetControlValue({ id: 'cA', value: '2' })
+    await waitMacroTask()
+    command.executeSetControlValue({ id: 'cA', value: null })
+    await waitMacroTask()
+    command.executeUndo()
+    await waitMacroTask()
+    expect(getControlValue(ctx, 'b')).toBe('4')
+    command.executeRedo()
+    await waitMacroTask()
+    expect(getControlValue(ctx, 'a')).toBeNull()
+    expect(getControlValue(ctx, 'b')).toBeNull()
   })
 })
 

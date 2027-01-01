@@ -285,7 +285,6 @@ describe('数值控件格式', () => {
 
   it('变更格式：已有值按新格式重排；解除格式还原为标准数值', () => {
     create([numberControl('c1', '1234.5', EN, { conceptId: 'n1' })])
-    // executeSetControlProperties 会重新生成 controlId，按 conceptId 定位
     ctx.editor.command.executeSetControlProperties({
       conceptId: 'n1',
       properties: {
@@ -294,15 +293,13 @@ describe('数值控件格式', () => {
         }
       }
     })
-    const changed = ctx.editor.command.getControlValue({ conceptId: 'n1' })![0]
+    const changed = getControl('c1')
     expect(changed.innerText).toBe('1.234,5')
     expect(changed.value).toBe('1234.5')
     ctx.editor.command.executeSetControlProperties({
       conceptId: 'n1',
       properties: { numberExclusiveOptions: {} }
     })
-    expect(
-      ctx.editor.command.getControlValue({ conceptId: 'n1' })![0].innerText
-    ).toBe('1234.5')
+    expect(getControl('c1').innerText).toBe('1234.5')
   })
 })

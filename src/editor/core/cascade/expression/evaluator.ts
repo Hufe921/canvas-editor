@@ -167,6 +167,11 @@ function compareNumber(op: string, a: number, b: number): boolean {
   }
 }
 
+function toNumber(value: string | number | null): number {
+  if (typeof value === 'number') return value
+  return value?.trim() ? Number(value) : NaN
+}
+
 // 算术运算：null 操作数、除零、非数值（非 +）均得 null；
 // + 两侧均为数值语义时相加，否则按字符串拼接（如 '175' + 'cm'）
 function arithmetic(
@@ -175,20 +180,13 @@ function arithmetic(
   b: string | number | null
 ): number | string | null {
   if (a === null || b === null) return null
+  const numA = toNumber(a)
+  const numB = toNumber(b)
   if (op === '+') {
-    const strA = String(a)
-    const strB = String(b)
-    const numA = Number(a)
-    const numB = Number(b)
-    const bothNumeric =
-      strA.trim() !== '' &&
-      strB.trim() !== '' &&
-      Number.isFinite(numA) &&
-      Number.isFinite(numB)
-    return bothNumeric ? numA + numB : strA + strB
+    return Number.isFinite(numA) && Number.isFinite(numB)
+      ? numA + numB
+      : String(a) + String(b)
   }
-  const numA = Number(a)
-  const numB = Number(b)
   if (!Number.isFinite(numA) || !Number.isFinite(numB)) return null
   switch (op) {
     case '-':
@@ -237,9 +235,7 @@ function evalCall(name: string, args: IEvalValue[]): IEvalValue {
       }
     }
     case 'round': {
-      const primitive = toPrimitive(args[0])
-      if (primitive === null) return { kind: 'plain', value: null }
-      const num = Number(primitive)
+      const num = toNumber(toPrimitive(args[0]))
       if (!Number.isFinite(num)) return { kind: 'plain', value: null }
       const digits = args[1] ? Number(toPrimitive(args[1])) : 0
       const factor = 10 ** (Number.isFinite(digits) ? digits : 0)
@@ -248,9 +244,7 @@ function evalCall(name: string, args: IEvalValue[]): IEvalValue {
     case 'floor':
     case 'ceil':
     case 'abs': {
-      const primitive = toPrimitive(args[0])
-      if (primitive === null) return { kind: 'plain', value: null }
-      const num = Number(primitive)
+      const num = toNumber(toPrimitive(args[0]))
       if (!Number.isFinite(num)) return { kind: 'plain', value: null }
       return {
         kind: 'plain',
@@ -266,9 +260,7 @@ function evalCall(name: string, args: IEvalValue[]): IEvalValue {
     case 'max': {
       const nums = args
         .map(toPrimitive)
-        // 空值不参与比较（Number(null) 与 Number('') 均为 0）
-        .filter(value => value !== null && String(value).trim() !== '')
-        .map(Number)
+        .map(toNumber)
         .filter(n => Number.isFinite(n))
       if (!nums.length) return { kind: 'plain', value: null }
       return {
@@ -277,22 +269,16 @@ function evalCall(name: string, args: IEvalValue[]): IEvalValue {
       }
     }
     case 'power': {
-      const basePrimitive = toPrimitive(args[0])
-      const expPrimitive = args[1] ? toPrimitive(args[1]) : null
-      if (basePrimitive === null || expPrimitive === null) {
-        return { kind: 'plain', value: null }
-      }
-      const base = Number(basePrimitive)
-      const exp = Number(expPrimitive)
+      const base = toNumber(toPrimitive(args[0]))
+      const exp = args[1] ? toNumber(toPrimitive(args[1])) : NaN
       if (!Number.isFinite(base) || !Number.isFinite(exp)) {
         return { kind: 'plain', value: null }
       }
-      return { kind: 'plain', value: Math.pow(base, exp) }
+      const result = Math.pow(base, exp)
+      return { kind: 'plain', value: Number.isFinite(result) ? result : null }
     }
     case 'sqrt': {
-      const primitive = toPrimitive(args[0])
-      if (primitive === null) return { kind: 'plain', value: null }
-      const num = Number(primitive)
+      const num = toNumber(toPrimitive(args[0]))
       if (!Number.isFinite(num) || num < 0)
         return { kind: 'plain', value: null }
       return { kind: 'plain', value: Math.sqrt(num) }
