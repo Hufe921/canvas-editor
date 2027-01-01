@@ -2584,6 +2584,8 @@ export class CommandAdapt {
       if (isElementTraceDeleted(element)) continue
       // 删除空行、行首空格
       if (isLineStart && (element.value === ZERO || element.value === NBSP)) {
+        const mode = element.area?.mode ?? this.draw.getMode()
+        if (mode === EditorMode.READONLY) continue
         const length = elementList.length
         const deleted = this.draw.deleteElementList(elementList, i)
         if (elementList.length < length) i--

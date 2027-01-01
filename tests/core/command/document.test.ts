@@ -1,5 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
+import { AreaMode } from '../../../src/editor/dataset/enum/Area'
 import { EditorMode } from '../../../src/editor/dataset/enum/Editor'
+import { ElementType } from '../../../src/editor/dataset/enum/Element'
 import { createTestEditor } from '../../factories/editor'
 import { TraceType } from '../../../src/editor/dataset/enum/Trace'
 
@@ -35,6 +37,33 @@ describe('文档级命令', () => {
     ctx.editor.command.executeWordTool()
     expect(ctx.editor.command.getText().main).toBe(value)
   })
+
+  it.each([
+    [EditorMode.EDIT, AreaMode.READONLY, '甲\n乙丙\n\n 丁'],
+    [EditorMode.READONLY, AreaMode.EDIT, '甲\n\n 乙丙\n丁']
+  ] as const)(
+    '文字整理仅修改可编辑内容（%s / %s）',
+    (mode, areaMode, expected) => {
+      ctx = createTestEditor({
+        options: { mode },
+        data: [
+          { value: '甲\n\n 乙' },
+          {
+            type: ElementType.AREA,
+            areaId: 'a',
+            area: { mode: areaMode },
+            value: '',
+            valueList: [{ value: '丙\n\n 丁' }]
+          }
+        ]
+      })
+      const { command } = ctx.editor
+      if (areaMode === AreaMode.EDIT) command.executeLocationArea('a')
+      else command.executeSetRange(1, 1)
+      command.executeWordTool()
+      expect(command.getText().main).toBe(expected)
+    }
+  )
 
   it.each([true, false])('文字整理保留行内空格，留痕开启为 %s', trace => {
     ctx = createTestEditor({ data: [{ value: '甲\n\n  乙 丙' }] })
