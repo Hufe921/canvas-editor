@@ -37,10 +37,11 @@ function pickText(elementList: IElement[]): string {
   while (e < elementList.length) {
     const element = elementList[e]
     const records = element.trace
-    // 被删除的留痕元素不纳入字数统计
+    // 隐藏和留痕删除的元素不计入字数
     if (
-      !!records?.length &&
-      records[records.length - 1].type === TraceType.DELETED
+      element.hide ||
+      element.area?.hide ||
+      records?.[records.length - 1]?.type === TraceType.DELETED
     ) {
       e++
       continue
@@ -52,7 +53,7 @@ function pickText(elementList: IElement[]): string {
           const tr = element.trList[t]
           for (let d = 0; d < tr.tdList.length; d++) {
             const td = tr.tdList[d]
-            text += pickText(td.value)
+            text += pickText(td.value) + WRAP
           }
         }
       }
@@ -98,10 +99,7 @@ function pickText(elementList: IElement[]): string {
     } else if (element.type === ElementType.TAB) {
       // 制表符分隔前后单词
       text += TAB
-    } else if (
-      (!element.type || TEXT_TYPE_LIST.includes(element.type)) &&
-      !element.area?.hide
-    ) {
+    } else if (!element.type || TEXT_TYPE_LIST.includes(element.type)) {
       text += element.value
     }
     e++

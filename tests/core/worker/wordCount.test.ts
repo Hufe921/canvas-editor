@@ -39,6 +39,24 @@ describe('wordCount worker', () => {
     ).toBe(2)
   })
 
+  const table: IElement = {
+    type: ElementType.TABLE,
+    value: '',
+    trList: [
+      { height: 42, tdList: [{ colspan: 1, rowspan: 1, value: chars('cat') }] }
+    ]
+  }
+
+  it('跳过隐藏文字和表格', () => {
+    expect(count([{ value: '甲' }, { value: '乙', hide: true }])).toBe(1)
+    expect(count([{ ...table, hide: true }])).toBe(0)
+    expect(count([{ ...table, area: { hide: true } }])).toBe(0)
+  })
+
+  it('表格末尾的单词与后续正文分开统计', () => {
+    expect(count([table, ...chars('dog')])).toBe(2)
+  })
+
   it('上下标与相邻文本视为同一单词', () => {
     expect(
       count([
