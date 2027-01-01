@@ -8,6 +8,7 @@ import { formatElementList } from '@/editor/utils/element'
 import { createTestEditor } from '../../factories/editor'
 import { TraceType } from '@/editor/dataset/enum/Trace'
 import { ElementType } from '@/editor/dataset/enum/Element'
+import { TableBorder } from '@/editor/dataset/enum/table/Table'
 
 describe('表格与分隔命令', () => {
   let ctx: ReturnType<typeof createTestEditor>
@@ -140,7 +141,15 @@ describe('表格与分隔命令', () => {
       innerTable.trList![0].tdList[0].positionList![result!.tdValueIndex!]
     )
 
-    draw.getTableOperate().deleteTable()
+    const tableOperate = draw.getTableOperate()
+    tableOperate.tableBorderColor('#123456')
+    tableOperate.tableBorderType(TableBorder.DASH)
+    expect(innerTable.borderColor).toBe('#123456')
+    expect(innerTable.borderType).toBe(TableBorder.DASH)
+    expect(outerTable.borderColor).toBeUndefined()
+    expect(outerTable.borderType).toBeUndefined()
+
+    tableOperate.deleteTable()
     expect(originalElementList[outerTableIndex]).toBe(outerTable)
     expect(draw.getTd()).toBe(outerTable.trList![0].tdList[0])
     expect(draw.getElementList().slice(1)).toMatchObject([{ value: '外' }])

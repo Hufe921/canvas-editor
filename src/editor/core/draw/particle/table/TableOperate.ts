@@ -885,9 +885,10 @@ export class TableOperate {
   public tableBorderType(payload: TableBorder) {
     const positionContext = this.position.getPositionContext()
     if (!positionContext.isTable) return
-    const { index } = positionContext
-    const originalElementList = this.draw.getOriginalElementList()
-    const element = originalElementList[index!]
+    const element = this.position.getTableElementByContext(
+      this.draw.getOriginalElementList(),
+      positionContext
+    )!
     if (
       (!element.borderType && payload === TableBorder.ALL) ||
       element.borderType === payload
@@ -904,9 +905,10 @@ export class TableOperate {
   public tableBorderColor(payload: string) {
     const positionContext = this.position.getPositionContext()
     if (!positionContext.isTable) return
-    const { index } = positionContext
-    const originalElementList = this.draw.getOriginalElementList()
-    const element = originalElementList[index!]
+    const element = this.position.getTableElementByContext(
+      this.draw.getOriginalElementList(),
+      positionContext
+    )!
     if (
       (!element.borderColor &&
         payload === this.options.table.defaultBorderColor) ||
