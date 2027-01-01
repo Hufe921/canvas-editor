@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
+import { CommandAdapt } from '@/editor/core/command/CommandAdapt'
 import { Draw } from '@/editor/core/draw/Draw'
 import { EventBus } from '@/editor/core/event/eventbus/EventBus'
 import { Listener } from '@/editor/core/listener/Listener'
@@ -149,6 +150,13 @@ describe('表格与分隔命令', () => {
     expect(outerTable.borderColor).toBeUndefined()
     expect(outerTable.borderType).toBeUndefined()
 
+    tableOperate.splitVerticalTableCell()
+    tableOperate.splitHorizontalTableCell()
+    expect(innerTable.colgroup).toHaveLength(2)
+    expect(innerTable.trList).toHaveLength(2)
+    expect(outerTable.colgroup).toHaveLength(1)
+    expect(outerTable.trList).toHaveLength(1)
+
     tableOperate.deleteTable()
     expect(originalElementList[outerTableIndex]).toBe(outerTable)
     expect(draw.getTd()).toBe(outerTable.trList![0].tdList[0])
@@ -260,6 +268,13 @@ describe('表格与分隔命令', () => {
       ]
     })
     draw.getRange().setRange(0, 0, innerTable.id, 0, 1, 0, 0)
+
+    const command = new CommandAdapt(draw)
+    expect(command.getRangeText()).toBe('AB')
+    const context = command.getRangeContext()!
+    expect(context.isCollapsed).toBe(false)
+    expect(context.selectionText).toBe('AB')
+    expect(context.tableElement?.colgroup).toHaveLength(2)
 
     draw.getTableOperate().mergeTableCell()
 

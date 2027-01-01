@@ -733,14 +733,12 @@ export class TableOperate {
   }
 
   public splitVerticalTableCell() {
-    const positionContext = this.position.getPositionContext()
-    if (!positionContext.isTable) return
+    const element = this.range.getRangeTableElement()
+    if (!element) return
     // 暂时忽略跨行列选择
     const range = this.range.getRange()
     if (range.isCrossRowCol) return
-    const { index, tdIndex, trIndex } = positionContext
-    const originalElementList = this.draw.getOriginalElementList()
-    const element = originalElementList[index!]
+    const { tdIndex, trIndex } = this.position.getPositionContext()
     const curTrList = element.trList!
     const curTr = curTrList[trIndex!]!
     const curTd = curTr.tdList[tdIndex!]
@@ -792,14 +790,12 @@ export class TableOperate {
   }
 
   public splitHorizontalTableCell() {
-    const positionContext = this.position.getPositionContext()
-    if (!positionContext.isTable) return
+    const element = this.range.getRangeTableElement()
+    if (!element) return
     // 暂时忽略跨行列选择
     const range = this.range.getRange()
     if (range.isCrossRowCol) return
-    const { index, tdIndex, trIndex } = positionContext
-    const originalElementList = this.draw.getOriginalElementList()
-    const element = originalElementList[index!]
+    const { tdIndex, trIndex } = this.position.getPositionContext()
     const curTrList = element.trList!
     const curTr = curTrList[trIndex!]!
     const curTd = curTr.tdList[tdIndex!]

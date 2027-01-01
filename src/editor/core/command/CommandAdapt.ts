@@ -1915,7 +1915,7 @@ export class CommandAdapt {
     const { startIndex, endIndex } = range
     if (!~startIndex && !~endIndex) return null
     // 选区信息
-    const isCollapsed = startIndex === endIndex
+    const isCollapsed = startIndex === endIndex && !range.isCrossRowCol
     const selectionText = this.range.toString()
     const selectionElementList = zipElementList(
       getNonDeletedElementList(this.range.getSelectionElementList() || []),
@@ -1924,7 +1924,7 @@ export class CommandAdapt {
     // 元素信息
     const elementList = this.draw.getElementList()
     const startElement = pickElementAttr(
-      elementList[isCollapsed ? startIndex : startIndex + 1],
+      elementList[startIndex === endIndex ? startIndex : startIndex + 1],
       {
         extraPickAttrs: ['id', 'controlComponent']
       }
@@ -1969,16 +1969,11 @@ export class CommandAdapt {
     // 区域信息
     const zone = this.draw.getZone().getZone()
     // 表格信息
-    const { isTable, trIndex, tdIndex, index } =
-      this.position.getPositionContext()
-    let tableElement: IElement | null = null
-    if (isTable) {
-      const originalElementList = this.draw.getOriginalElementList()
-      const originTableElement = originalElementList[index!] || null
-      if (originTableElement) {
-        tableElement = zipElementList([originTableElement])[0]
-      }
-    }
+    const { isTable, trIndex, tdIndex } = this.position.getPositionContext()
+    const originTableElement = this.range.getRangeTableElement()
+    const tableElement = originTableElement
+      ? zipElementList([originTableElement])[0]
+      : null
     // 标题信息
     let titleId: string | null = null
     let titleStartPageNo: number | null = null

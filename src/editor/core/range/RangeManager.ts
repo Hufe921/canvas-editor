@@ -331,8 +331,10 @@ export class RangeManager {
   public getRangeTableElement(): IElement | null {
     const positionContext = this.position.getPositionContext()
     if (!positionContext.isTable) return null
-    const originalElementList = this.draw.getOriginalElementList()
-    return originalElementList[positionContext.index!]
+    return this.position.getTableElementByContext(
+      this.draw.getOriginalElementList(),
+      positionContext
+    )
   }
 
   public getIsSelectAll() {
@@ -757,7 +759,7 @@ export class RangeManager {
   }
 
   public toString(): string {
-    const selection = this.getTextLikeSelection()
+    const selection = this.getTextLikeSelectionElementList()
     if (!selection) return ''
     return selection
       .filter(element => !isElementTraceDeleted(element))
