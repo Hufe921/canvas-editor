@@ -20,6 +20,89 @@ describe('控件命令', () => {
   let ctx: ReturnType<typeof createTestEditor>
   afterEach(() => ctx?.destroy())
 
+  const table = (...rows: IElement[][]): IElement => ({
+    type: ElementType.TABLE,
+    value: '',
+    trList: rows.map(value => ({
+      height: 42,
+      tdList: [{ colspan: 1, rowspan: 1, value }]
+    }))
+  })
+
+  const choice = (type: ControlType): IElement => ({
+    type: ElementType.CONTROL,
+    controlId: 'choice',
+    value: '',
+    control: {
+      type,
+      value: null,
+      code: 'A',
+      valueSets: [
+        { code: 'A', value: '甲' },
+        { code: 'B', value: '乙' }
+      ]
+    }
+  })
+
+  it('撤销和重做下拉选择时，文字与保存的编码一致', () => {
+    ctx = createTestEditor({ data: [choice(ControlType.SELECT)] })
+    const { command } = ctx.editor
+    command.executeFocus()
+    command.executeSetControlValue({ id: 'choice', value: 'B' })
+    command.executeUndo()
+    expect(command.getText().main).toBe('甲')
+    expect(command.getValue().data.main[0].control?.code).toBe('A')
+    command.executeRedo()
+    expect(command.getText().main).toBe('乙')
+    expect(command.getValue().data.main[0].control?.code).toBe('B')
+  })
+
+  it.each([ControlType.CHECKBOX, ControlType.RADIO])(
+    '%s 批量赋值每个控件只通知一次，且一次撤销全部还原',
+    type => {
+      const note: IElement = {
+        type: ElementType.CONTROL,
+        value: '',
+        controlId: 'note',
+        control: { type: ControlType.TEXT, value: [{ value: '原' }] }
+      }
+      ctx = createTestEditor({ data: [choice(type), note] })
+      const { command, eventBus } = ctx.editor
+      const ids: string[] = []
+      eventBus.on('controlContentChange', e => ids.push(e.controlId))
+      command.executeFocus()
+      command.executeSetControlValueList([
+        { id: 'choice', value: 'B' },
+        { id: 'note', value: '改' }
+      ])
+      expect(ids).toEqual(['choice', 'note'])
+      command.executeUndo()
+      expect(command.getControlValue({ id: 'choice' })?.[0].value).toBe('A')
+      expect(command.getControlValue({ id: 'note' })?.[0].value).toBe('原')
+    }
+  )
+
+  it('表格和正文共用选项配置时可分别赋值、一起撤销', () => {
+    const field = choice(ControlType.RADIO)
+    const other = { ...field, controlId: 'other' }
+    ctx = createTestEditor({ data: [table([field]), other] })
+    const { command, eventBus } = ctx.editor
+    const ids: string[] = []
+    eventBus.on('controlContentChange', e => ids.push(e.controlId))
+    command.executeFocus()
+    command.executeSetControlValueList([
+      { id: 'choice', value: 'B' },
+      { id: 'other', value: '' }
+    ])
+    const read = (id: string) => command.getControlValue({ id })?.[0].value
+    expect(ids).toEqual(['choice', 'other'])
+    expect(read('choice')).toBe('B')
+    expect(read('other')).toBeNull()
+    command.executeUndo()
+    expect(read('choice')).toBe('A')
+    expect(read('other')).toBe('A')
+  })
+
   it('executeInsertControl 插入文本控件不抛错', () => {
     ctx = createTestEditor()
     ctx.editor.command.executeFocus()
@@ -73,14 +156,6 @@ describe('控件命令', () => {
   })
 
   it('定位嵌套表格中的控件后只向内层控件输入', () => {
-    const table = (...rows: IElement[][]): IElement => ({
-      type: ElementType.TABLE,
-      value: '',
-      trList: rows.map(value => ({
-        height: 42,
-        tdList: [{ colspan: 1, rowspan: 1, value }]
-      }))
-    })
     const control: IElement = {
       type: ElementType.CONTROL,
       controlId: 'name',

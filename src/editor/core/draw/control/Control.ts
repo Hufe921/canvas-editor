@@ -1133,6 +1133,30 @@ export class Control {
     return this.activeControl.setValue(data)
   }
 
+  // 选项编码也存储在前后缀上，增量历史需覆盖整个控件
+  public setControlCode(
+    elementList: IElement[],
+    index: number,
+    code: string | null
+  ) {
+    const { controlId, control } = elementList[index]
+    const updated = { ...control!, code }
+    let start = index
+    while (start > 0 && elementList[start - 1].controlId === controlId) start--
+    let end = start
+    while (
+      end < elementList.length &&
+      elementList[end].controlId === controlId
+    ) {
+      elementList[end].control = updated
+      end++
+    }
+    const count = end - start
+    this.draw
+      .getIncrementalRowComputer()
+      .markRangeDirty(elementList, start, count, count)
+  }
+
   public setControlProperties(
     properties: Partial<IControl>,
     context: IControlContext = {}
@@ -1341,8 +1365,9 @@ export class Control {
   private applyValueList(payload: ISetControlValueOption[], isRender: boolean) {
     let isExistSet = false
     let isExistSubmitHistory = false
+    const main = this.draw.getOriginalMainElementList()
     // 设置值
-    const setValue = (elementList: IElement[]) => {
+    const setValue = (elementList: IElement[], tableIndex?: number) => {
       let i = 0
       while (i < elementList.length) {
         const element = elementList[i]
@@ -1354,7 +1379,7 @@ export class Control {
             const tr = trList[r]
             for (let d = 0; d < tr.tdList.length; d++) {
               const td = tr.tdList[d]
-              setValue(td.value)
+              setValue(td.value, elementList === main ? i - 1 : tableIndex)
             }
           }
         }
@@ -1536,6 +1561,12 @@ export class Control {
             text.clearValue(controlContext, controlRule)
           }
         }
+        // 单元格与正文一起赋值时，增量历史也需覆盖外层表格
+        if (tableIndex !== undefined) {
+          this.draw
+            .getIncrementalRowComputer()
+            .markRangeDirty(main, tableIndex, 1, 1)
+        }
         // 控件值变更事件
         this.emitControlContentChange({
           context: controlContext
@@ -1557,14 +1588,9 @@ export class Control {
       isEmitEvent: false
     })
     // 页眉、内容区、页脚同时处理
-    const data = [
-      this.draw.getHeaderElementList(),
-      this.draw.getOriginalMainElementList(),
-      this.draw.getFooterElementList()
-    ]
-    for (const elementList of data) {
-      setValue(elementList)
-    }
+    setValue(this.draw.getHeaderElementList())
+    setValue(main)
+    setValue(this.draw.getFooterElementList())
     if (isExistSet && isRender) {
       // 不保存历史时需清空之前记录，避免还原
       if (!isExistSubmitHistory) {

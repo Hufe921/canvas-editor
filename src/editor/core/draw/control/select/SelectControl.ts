@@ -371,15 +371,7 @@ export class SelectControl implements IControlInstance {
     if (isAddPlaceholder) {
       this.control.addPlaceholder(preIndex, context)
     }
-    this.control.setControlProperties(
-      {
-        code: null
-      },
-      {
-        elementList,
-        range: { startIndex: preIndex, endIndex: preIndex }
-      }
-    )
+    this.control.setControlCode(elementList, preIndex, null)
     return preIndex
   }
 
@@ -475,15 +467,7 @@ export class SelectControl implements IControlInstance {
       draw.spliceElementList(elementList, start + i, 0, [newElement])
     }
     // 设置状态
-    this.control.setControlProperties(
-      {
-        code
-      },
-      {
-        elementList,
-        range: { startIndex: prefixIndex, endIndex: prefixIndex }
-      }
-    )
+    this.control.setControlCode(elementList, prefixIndex, code)
     // 重新渲染控件
     if (!context.range) {
       const newIndex = start + data.length - 1

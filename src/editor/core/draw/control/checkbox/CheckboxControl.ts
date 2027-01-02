@@ -85,7 +85,6 @@ export class CheckboxControl implements IControlInstance {
     ) {
       return
     }
-    const { control } = this.element
     const elementList = context.elementList || this.control.getElementList()
     const { startIndex } = context.range || this.control.getRange()
     const startElement = elementList[startIndex]
@@ -123,7 +122,8 @@ export class CheckboxControl implements IControlInstance {
       }
       nextIndex++
     }
-    control!.code = codes.join(',')
+    this.control.setControlCode(elementList, startIndex, codes.join(','))
+    if (context.range) return
     this.control.repaintControl({
       curIndex: startIndex,
       isSetCursor: false
