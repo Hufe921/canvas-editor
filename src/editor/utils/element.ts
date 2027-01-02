@@ -4,6 +4,7 @@ import {
   deleteProperty,
   getUUID,
   isArrayEqual,
+  isNonValue,
   omitObject,
   pickObject,
   splitText
@@ -55,7 +56,7 @@ import {
 } from '../dataset/enum/table/Table'
 import { VerticalAlign } from '../dataset/enum/VerticalAlign'
 import { DeepRequired } from '../interface/Common'
-import { IControlSelect } from '../interface/Control'
+import { IControl, IControlSelect } from '../interface/Control'
 import { IEditorData, IEditorOption } from '../interface/Editor'
 import { IElement, ITraceRecord } from '../interface/Element'
 import { ITd } from '../interface/table/Td'
@@ -116,6 +117,17 @@ export function unzipElementList(elementList: IElement[]): IElement[] {
     }
   }
   return result
+}
+
+export function getSelectText(control: IControl, codes: string[]) {
+  const { valueSets, multiSelectDelimiter } = control
+  if (!Array.isArray(valueSets) || !valueSets.length) return null
+  const values: string[] = []
+  for (const code of codes) {
+    const option = valueSets.find(v => v.code === code)
+    if (option && !isNonValue(option.value)) values.push(option.value)
+  }
+  return values.join(multiSelectDelimiter || ',') || null
 }
 
 export function getControlPlaceholderElementList(
@@ -614,17 +626,10 @@ export function formatElementList(
             }
           }
         } else {
-          if (!value || !value.length) {
-            if (Array.isArray(valueSets) && valueSets.length) {
-              const valueSet = valueSets.find(v => v.code === code)
-              if (valueSet) {
-                valueList = [
-                  {
-                    value: valueSet.value
-                  }
-                ]
-              }
-            }
+          if (!valueList.length && code) {
+            const codes = el.control.isMultiSelect ? code.split(',') : [code]
+            const text = getSelectText(el.control, codes)
+            if (text) valueList = [{ value: text }]
           }
           formatElementList(valueList, {
             ...options,

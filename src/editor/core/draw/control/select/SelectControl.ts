@@ -21,7 +21,6 @@ import { IEditorOption } from '../../../../interface/Editor'
 import { IElement } from '../../../../interface/Element'
 import {
   isArrayEqual,
-  isNonValue,
   omitObject,
   pickObject,
   scrollIntoView,
@@ -29,6 +28,7 @@ import {
 } from '../../../../utils'
 import {
   formatElementContext,
+  getSelectText,
   isElementTraceDeleted
 } from '../../../../utils/element'
 import { Draw } from '../../Draw'
@@ -42,7 +42,6 @@ export class SelectControl implements IControlInstance {
   private selectDom: HTMLDivElement | null
   private options: DeepRequired<IEditorOption>
   private VALUE_DELIMITER = ','
-  private DEFAULT_MULTI_SELECT_DELIMITER = ','
 
   constructor(element: IElement, control: Control) {
     const draw = control.getDraw()
@@ -74,19 +73,7 @@ export class SelectControl implements IControlInstance {
 
   public getText(codes: string[]): string | null {
     if (!this.element?.control) return null
-    const control = this.element.control
-    if (!control.valueSets?.length) return null
-    const multiSelectDelimiter =
-      control?.multiSelectDelimiter || this.DEFAULT_MULTI_SELECT_DELIMITER
-    const valueSets = control.valueSets
-    const valueList: string[] = []
-    codes.forEach(code => {
-      const valueSet = valueSets.find(v => v.code === code)
-      if (valueSet && !isNonValue(valueSet.value)) {
-        valueList.push(valueSet.value)
-      }
-    })
-    return valueList.join(multiSelectDelimiter) || null
+    return getSelectText(this.element.control, codes)
   }
 
   public getValue(context: IControlContext = {}): IElement[] {

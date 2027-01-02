@@ -45,6 +45,22 @@ describe('控件命令', () => {
     }
   })
 
+  it('多选下拉按编码顺序和分隔符显示，重载后保持一致', () => {
+    const field = choice(ControlType.SELECT)
+    field.control = {
+      ...field.control!,
+      isMultiSelect: true,
+      code: 'B,A',
+      multiSelectDelimiter: '、'
+    }
+    ctx = createTestEditor({ data: [field] })
+    const { command } = ctx.editor
+    expect(command.getText().main).toBe('乙、甲')
+    command.executeSetValue(command.getValue().data)
+    expect(command.getText().main).toBe('乙、甲')
+    expect(command.getControlValue({ id: 'choice' })?.[0]?.value).toBe('B,A')
+  })
+
   it('撤销和重做下拉选择时，文字与保存的编码一致', () => {
     ctx = createTestEditor({ data: [choice(ControlType.SELECT)] })
     const { command } = ctx.editor
