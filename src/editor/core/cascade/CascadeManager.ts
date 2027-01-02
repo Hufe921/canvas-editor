@@ -344,6 +344,7 @@ export class CascadeManager {
           continue
         }
         if (element.title?.conceptId !== target) continue
+        if (isElementTraceDeleted(element)) continue
         matched.push(element)
         let j = i
         while (j < elementList.length) {
@@ -356,6 +357,7 @@ export class CascadeManager {
           }
           if (
             next.level &&
+            !isElementTraceDeleted(next) &&
             titleOrderNumberMapping[next.level] <=
               titleOrderNumberMapping[element.level!]
           ) {
@@ -499,6 +501,7 @@ export class CascadeManager {
         // 还原：逐元素按 controlId 基线恢复
         for (const element of elements) {
           for (const prop of EFFECT_PROPS) {
+            if (!(prop in action.effects)) continue
             changed = this.restoreControlBaseline(element, prop) || changed
           }
         }

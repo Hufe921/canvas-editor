@@ -119,6 +119,18 @@ describe('控件自身规则', () => {
     expect(getMenstrualControl(ctx).required).toBe(true)
   })
 
+  it('解除禁用时保留其他规则设置的必填状态', () => {
+    const data = buildData({ expression: 'true', effects: { required: true } })
+    data[0].control!.rules!.push({
+      expression: "getContext('locked') == 1",
+      effects: { disabled: true }
+    })
+    ctx = createTestEditor({ data, options: { ruleContext: { locked: 1 } } })
+    ctx.editor.command.executeUpdateRuleContext({ locked: 0 })
+    expect(getMenstrualControl(ctx).disabled).toBeFalsy()
+    expect(ctx.editor.command.executeValidate()).toHaveLength(1)
+  })
+
   it('隐藏控件豁免校验，恢复显示后执行必填校验', () => {
     ctx = createRuleEditor({ gender: Gender.MALE, age: 32 })
     expect(ctx.editor.command.executeValidate()).toHaveLength(0)

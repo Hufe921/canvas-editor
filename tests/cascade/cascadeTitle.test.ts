@@ -85,6 +85,26 @@ describe('级联控制标题显隐', () => {
     expect(getContentElement(ctx)?.hide).toBe(true)
   })
 
+  it.each(['目标', '分隔'])('级联忽略留痕删除的%s标题', async kind => {
+    const data = buildTitleData(null)
+    const valueList = [{ id: 'deleted', value: '甲' }]
+    if (kind === '目标') {
+      data[2].valueList = valueList
+    } else {
+      data.splice(3, 0, {
+        ...data[2],
+        title: { conceptId: 'other' },
+        valueList
+      })
+    }
+    ctx = createTestEditor({ data, options: { trace: { disabled: false } } })
+    const { command } = ctx.editor
+    command.executeDeleteElementById({ id: 'deleted' })
+    command.executeSetControlValue({ id: 'c1', value: '1' })
+    await waitMacroTask()
+    expect(getContentElement(ctx)?.hide).toBe(kind === '目标')
+  })
+
   it('表达式成立：标题整行及内容全部显示；还原后重新隐藏', async () => {
     ctx = createTestEditor({
       data: { header: [], main: buildTitleData('1'), footer: [] }
