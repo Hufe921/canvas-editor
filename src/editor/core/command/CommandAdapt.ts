@@ -2265,12 +2265,16 @@ export class CommandAdapt {
     }
     // 更新内容
     if (!updateElementInfoList.length) return
+    const isStyleOnly = Object.keys(payload.properties).every(key =>
+      EDITOR_ELEMENT_STYLE_ATTR.includes(key as keyof IElement)
+    )
     for (let i = 0; i < updateElementInfoList.length; i++) {
       const { elementList, index } = updateElementInfoList[i]
       // 重新格式化元素
       const oldElement = elementList[index]
-      // 简易独立元素直接修改属性，不走格式化
+      // 纯样式更新保留原分组，避免逐字格式化拆分标题、超链接和日期
       if (
+        isStyleOnly ||
         oldElement.type === ElementType.BLOCK ||
         oldElement.type === ElementType.IMAGE ||
         oldElement.type === ElementType.LATEX ||

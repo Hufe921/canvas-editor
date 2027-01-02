@@ -135,6 +135,23 @@ describe('文档级命令', () => {
     iframe.remove()
   })
 
+  it.each([
+    { type: ElementType.TITLE, level: TitleLevel.FIRST },
+    { type: ElementType.HYPERLINK, url: 'https://example.com' },
+    { type: ElementType.DATE, dateFormat: 'yyyy' }
+  ])('按 ID 改色不拆分 $type', element => {
+    const valueList = [{ id: 'label', value: '2026' }]
+    ctx = createTestEditor({ data: [{ ...element, value: '', valueList }] })
+    const { command } = ctx.editor
+    command.executeUpdateElementById({
+      id: 'label',
+      properties: { color: 'red' }
+    })
+    expect(command.getValue().data.main).toMatchObject([
+      { ...element, valueList: [{ value: '2026', color: 'red' }] }
+    ])
+  })
+
   it('更新和删除元素时同时匹配 id 和 conceptId', () => {
     ctx = createTestEditor({
       data: [
