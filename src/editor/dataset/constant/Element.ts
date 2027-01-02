@@ -77,6 +77,7 @@ export const EDITOR_ELEMENT_ZIP_ATTR: Array<keyof IElement> = [
   'type',
   'font',
   'size',
+  'letterSpacing',
   'bold',
   'color',
   'italic',
@@ -97,6 +98,8 @@ export const EDITOR_ELEMENT_ZIP_ATTR: Array<keyof IElement> = [
   'tableToolDisabled',
   'borderType',
   'borderColor',
+  'borderWidth',
+  'borderExternalWidth',
   'translateX',
   'width',
   'height',
@@ -145,6 +148,7 @@ export const EDITOR_ELEMENT_ZIP_ATTR: Array<keyof IElement> = [
 
 export const TABLE_TD_ZIP_ATTR: Array<keyof ITd> = [
   'conceptId',
+  'hint',
   'extension',
   'externalId',
   'verticalAlign',

@@ -8,6 +8,7 @@ import {
   pickObject,
   splitText
 } from '.'
+import { isControlOptionGap } from '../core/bidi/shape/NativeTextShaper'
 import { IFrameBlock } from '../core/draw/particle/block/modules/IFrameBlock'
 import { LaTexParticle } from '../core/draw/particle/latex/LaTexParticle'
 import { NON_BREAKING_SPACE, ZERO } from '../dataset/constant/Common'
@@ -928,12 +929,17 @@ export function zipElementList(
         const valueList: IElement[] = []
         while (e < elementList.length) {
           const listE = elementList[e]
-          if (!listE.listId || listType !== listE.listType) {
+          if (
+            !listE.listId ||
+            listType !== listE.listType ||
+            (listStyle !== listE.listStyle &&
+              (listE.listLevel ?? 0) === (element.listLevel ?? 0))
+          ) {
             e--
             break
           }
           delete listE.listType
-          delete listE.listStyle
+          if (listE.listStyle === listStyle) delete listE.listStyle
           valueList.push(listE)
           e++
         }
@@ -1042,6 +1048,7 @@ export function zipElementList(
           // 同 ownerId 正常处理
           if (controlE.controlId === controlId) {
             if (controlE.controlComponent === ControlComponent.VALUE) {
+              if (isControlOptionGap(controlE)) delete controlE.letterSpacing
               delete controlE.control
               delete controlE.controlId
               valueList.push(controlE)
@@ -1098,6 +1105,7 @@ export function zipElementList(
             value: '',
             control,
             controlId,
+            hint: element.hint,
             trace: element.trace
           }
           controlElement.control!.value = zipElementList(valueList, options)

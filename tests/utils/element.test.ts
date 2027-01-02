@@ -90,7 +90,7 @@ const mockOptions = {
   },
   control: {
     prefix: '{',
-    suffix: '}',
+    postfix: '}',
     placeholderColor: '#000000',
     bracketColor: '#000000',
     valueSize: 12,
@@ -355,6 +355,56 @@ describe('unzipElementList', () => {
 })
 
 describe('zipElementList', () => {
+  it('仅合并字距相同的相邻文本', () => {
+    const list = [{ value: '甲乙', letterSpacing: 8 }, { value: '丙' }]
+    expect(zipElementList(unzipElementList(list))).toEqual(list)
+  })
+
+  it.each([ControlType.CHECKBOX, ControlType.RADIO])(
+    '%s 的选项间距不作为字距保存',
+    type => {
+      const list: IElement[] = [
+        {
+          type: ElementType.CONTROL,
+          value: '',
+          control: {
+            type,
+            value: null,
+            valueSets: [{ code: 'A', value: '同意' }]
+          }
+        }
+      ]
+      formatElementList(list, { editorOptions: mockOptions })
+      expect(zipElementList(list)[0].control?.value).toEqual([
+        { value: '同意' }
+      ])
+    }
+  )
+
+  it('按同级列表样式分组，保留子列表的层级和样式', () => {
+    const item = (value: string, listStyle: ListStyle, listLevel = 0) => ({
+      value,
+      listStyle,
+      listLevel,
+      listId: value,
+      listType: ListType.UL
+    })
+    const result = zipElementList([
+      item('甲', ListStyle.DISC),
+      item('子', ListStyle.CIRCLE, 1),
+      item('乙', ListStyle.SQUARE)
+    ])
+    expect(result.map(el => el.listStyle)).toEqual([
+      ListStyle.DISC,
+      ListStyle.SQUARE
+    ])
+    expect(result[0].valueList?.[1]).toMatchObject({
+      value: '子',
+      listLevel: 1,
+      listStyle: ListStyle.CIRCLE
+    })
+  })
+
   it('相邻文本元素合并', () => {
     const list = [
       { value: 'a', type: ElementType.TEXT },
@@ -1150,5 +1200,6 @@ describe('formatElementList - 容器 hint 继承', () => {
     for (const child of controlChildren) {
       expect(child.hint).toBe('请输入姓名')
     }
+    expect(zipElementList(list)[0].hint).toBe('请输入姓名')
   })
 })

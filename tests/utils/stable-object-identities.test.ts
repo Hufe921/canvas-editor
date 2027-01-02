@@ -11,6 +11,8 @@ function fixture(prefix = ''): IElement[] {
       id: `${prefix}table-owned`,
       value: '',
       externalId: 'application-table',
+      borderWidth: 3,
+      borderExternalWidth: 5,
       colgroup: [{ width: 120 }],
       trList: [
         {
@@ -26,6 +28,7 @@ function fixture(prefix = ''): IElement[] {
               externalId: 'application-cell',
               extension: { source: 'cell' },
               hint: 'Cell hint',
+              borderWidth: 2,
               width: 120,
               value: [
                 { value: 'Bell 🔔 é', bold: true },
@@ -106,14 +109,17 @@ describe('按需保留序列化对象 id', () => {
     )
   })
 
-  it('未请求时保留行与单元格的既有绑定元数据', () => {
+  it('默认保留表格绑定信息、框线宽度和单元格提示', () => {
     const { table, row, cell } = tableParts(zipElementList(fixture()))
     expect(table.externalId).toBe('application-table')
+    expect(table.borderWidth).toBe(3)
+    expect(table.borderExternalWidth).toBe(5)
     expect(row.externalId).toBe('application-row')
     expect(row.extension).toEqual({ source: 'row' })
     expect(cell.externalId).toBe('application-cell')
     expect(cell.extension).toEqual({ source: 'cell' })
-    expect(Object.hasOwn(cell, 'hint')).toBe(false)
+    expect(cell.hint).toBe('Cell hint')
+    expect(cell.borderWidth).toBe(2)
     expect(Object.hasOwn(cell, 'width')).toBe(false)
   })
 
