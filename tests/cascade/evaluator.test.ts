@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { tokenize } from '@/editor/core/cascade/expression/tokenizer'
 import { parse } from '@/editor/core/cascade/expression/parser'
 import {
@@ -93,6 +93,19 @@ describe('表达式 evaluator', () => {
         d: { text: '2999-01-01', isDate: true }
       })
     ).toBe(true)
+  })
+
+  it('today 按本地日期判断相等和不等', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 9, 19, 12))
+      const values = { d: { text: '2026-10-19', isDate: true } }
+      expect(run("getValue('d') == 'today'", values)).toBe(true)
+      expect(run("'today' != getValue('d')", values)).toBe(false)
+      expect(run("'2026-10-18' != 'today'", {})).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('日期与时间戳支持双向比较', () => {
@@ -225,6 +238,11 @@ describe('表达式 evaluator', () => {
     ).toBe(22.9)
     expect(runValue('round(3.14159)', {})).toBe(3)
     expect(runValue('round(3.14159, 2)', {})).toBe(3.14)
+    expect(runValue('round(1.005, 2)', {})).toBe(1.01)
+    expect(runValue('round(10.075, 2)', {})).toBe(10.08)
+    expect(runValue('round(-1.005, 2)', {})).toBe(-1.01)
+    expect(runValue("round('1.5e-7', 7)", {})).toBe(2e-7)
+    expect(runValue('round(125, -1)', {})).toBe(130)
     expect(runValue("round(getValue('x'))", { x: { text: null } })).toBeNull()
   })
 

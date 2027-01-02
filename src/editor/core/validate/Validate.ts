@@ -11,22 +11,21 @@ import { Control } from '../draw/control/Control'
 import { I18n } from '../i18n/I18n'
 import { parseDateByFormat } from '../../utils/date'
 import { isElementTraceDeleted } from '../../utils/element'
-import { IResolvedValue, toDateTimestamp } from '../cascade/expression/evaluator'
+import {
+  IResolvedValue,
+  toDateTimestamp
+} from '../cascade/expression/evaluator'
 
 export class Validate {
   private draw: Draw
   private control: Control
   private i18n: I18n
-  // 记录本轮高亮过的 controlId 及用色，供 clearValidate 精确清除
-  private highlightedControlIds: Set<string>
-  private lastErrorBackgroundColor: string
+  private highlights = new Map<string, string>()
 
   constructor(draw: Draw) {
     this.draw = draw
     this.control = draw.getControl()
     this.i18n = draw.getI18n()
-    this.highlightedControlIds = new Set()
-    this.lastErrorBackgroundColor = ''
   }
 
   // 按 zone 收集控件元素（含表格下钻），zone 缺省时收集全部三个 zone
@@ -184,17 +183,13 @@ export class Validate {
           : parseDateByFormat(s, 'yyyy-MM-dd')
       const { minDate, maxDate } = validation
       if (minDate && date < (parseDay(minDate) || new Date(minDate))) {
-        errors.push(
-          message || this.t('validate.minDate', { date: minDate })
-        )
+        errors.push(message || this.t('validate.minDate', { date: minDate }))
       }
       // maxDate 仅含日期时包含当天全部时间
       const maxDay = maxDate ? parseDay(maxDate) : null
       maxDay?.setHours(23, 59, 59, 999)
       if (maxDate && date > (maxDay || new Date(maxDate))) {
-        errors.push(
-          message || this.t('validate.maxDate', { date: maxDate })
-        )
+        errors.push(message || this.t('validate.maxDate', { date: maxDate }))
       }
     }
     // CHECKBOX 数量
@@ -215,51 +210,24 @@ export class Validate {
     }
   }
 
-  private walkAllControlElements(fn: (element: IElement) => void) {
-    const walk = (elementList: IElement[]) => {
-      for (const element of elementList) {
-        if (element.type === ElementType.TABLE) {
-          for (const tr of element.trList || []) {
-            for (const td of tr.tdList) walk(td.value)
-          }
-          continue
-        }
-        if (element.controlId) fn(element)
-      }
+  public getHighlight(controlId: string) {
+    return this.highlights.get(controlId)
+  }
+
+  public clearHighlight(isRender = true) {
+    if (!this.highlights.size) return
+    this.highlights.clear()
+    if (isRender) {
+      this.draw.render({ isSubmitHistory: false, isSetCursor: false })
     }
-    walk(this.draw.getHeaderElementList())
-    walk(this.draw.getOriginalMainElementList())
-    walk(this.draw.getFooterElementList())
-  }
-
-  private applyHighlight(color: string) {
-    this.walkAllControlElements(element => {
-      if (this.highlightedControlIds.has(element.controlId!)) {
-        element.highlight = color
-      }
-    })
-    this.draw.render({ isSubmitHistory: false, isSetCursor: false })
-  }
-
-  public clearHighlight() {
-    if (!this.highlightedControlIds.size) return
-    this.walkAllControlElements(element => {
-      if (
-        this.highlightedControlIds.has(element.controlId!) &&
-        element.highlight === this.lastErrorBackgroundColor
-      ) {
-        delete element.highlight
-      }
-    })
-    this.highlightedControlIds.clear()
-    this.draw.render({ isSubmitHistory: false, isSetCursor: false })
   }
 
   public execute(payload?: IValidateOption): IControlValidateResult[] {
     // 级联由 contentChange 异步驱动，校验前先同步冲刷，
     // 保证「设值 → 立即校验」读到最新的显隐/必填状态
     this.draw.getCascadeManager().executeAll()
-    this.clearHighlight()
+    const hadHighlight = this.highlights.size > 0
+    this.highlights.clear()
     const errorBackgroundColor =
       payload?.errorBackgroundColor ||
       this.draw.getOptions().control.errorBackgroundColor
@@ -276,12 +244,11 @@ export class Validate {
           control: { ...element.control },
           errors
         })
-        this.highlightedControlIds.add(element.controlId)
+        this.highlights.set(element.controlId, errorBackgroundColor)
       }
     }
-    this.lastErrorBackgroundColor = errorBackgroundColor
-    if (this.highlightedControlIds.size) {
-      this.applyHighlight(errorBackgroundColor)
+    if (hadHighlight || this.highlights.size) {
+      this.draw.render({ isSubmitHistory: false, isSetCursor: false })
     }
     return results
   }

@@ -1854,6 +1854,7 @@ export class Draw {
       footer
     })
     // 渲染&计算&清空历史记录
+    this.validate.clearHighlight(false)
     this.historyManager.recovery()
     this.mainHistorySnapshot.reset()
     this.activeHistoryRange = undefined
@@ -2038,8 +2039,10 @@ export class Draw {
       let preHighlight = ''
       for (let j = 0; j < curRow.elementList.length; j++) {
         const element = curRow.elementList[j]
-        // 高亮配置：元素 > 控件配置
+        // 校验错误色仅在绘制时覆盖，不写入元素样式
         const highlight =
+          (element.controlId &&
+            this.validate.getHighlight(element.controlId)) ||
           element.highlight ||
           this.control.getControlHighlight(elementList, curRow.startIndex + j)
         if (highlight) {

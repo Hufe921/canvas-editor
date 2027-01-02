@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { createTestEditor, TestEditorContext } from '../factories/editor'
+import { Highlight } from '@/editor/core/draw/richtext/Highlight'
 import { ControlType } from '@/editor/dataset/enum/Control'
 import { ElementType } from '@/editor/dataset/enum/Element'
 import type { IElement } from '@/editor/interface/Element'
@@ -13,7 +14,10 @@ const control = (over: Record<string, any>): IElement => ({
 
 describe('executeValidate', () => {
   let ctx: TestEditorContext
-  afterEach(() => ctx?.destroy())
+  afterEach(() => {
+    ctx?.destroy()
+    vi.restoreAllMocks()
+  })
 
   it('必填未填 → 返回错误并高亮；clearValidate 清除', () => {
     const data = [
@@ -32,6 +36,35 @@ describe('executeValidate', () => {
     expect(result[0].control.preText).toBe('姓名')
     expect(result[0].errors[0]).toContain('必填')
     ctx.editor.command.executeClearValidate()
+  })
+
+  it('重复校验后清除错误色，保留每个字符原有的高亮', () => {
+    const value = [
+      { value: '甲', highlight: '#ff0000' },
+      { value: '乙', highlight: '#FFECE8' },
+      { value: '丙' }
+    ]
+    ctx = createTestEditor({
+      data: [
+        control({
+          controlId: 'c1',
+          type: ControlType.TEXT,
+          value,
+          validation: { minLength: 4 }
+        })
+      ]
+    })
+    const { command } = ctx.editor
+    const original = command.getValue().data.main[0].control?.value
+    const fill = vi.spyOn(Highlight.prototype, 'recordFillInfo')
+    command.executeValidate()
+    expect(command.getValue().data.main[0].control?.value).toEqual(original)
+    command.executeValidate({ errorBackgroundColor: '#abcdef' })
+    expect(fill.mock.calls.map(call => call[5])).toContain('#abcdef')
+    fill.mockClear()
+    command.executeClearValidate()
+    expect(fill.mock.calls.map(call => call[5])).toContain('#ff0000')
+    expect(command.getValue().data.main[0].control?.value).toEqual(original)
   })
 
   it('必填已填 → 通过', () => {

@@ -107,8 +107,13 @@ function compare(op: string, left: IEvalValue, right: IEvalValue): boolean {
   }
   const a = toPrimitive(left)
   const b = toPrimitive(right)
-  if (op === '==') return String(a) === String(b)
-  if (op === '!=') return String(a) !== String(b)
+  if (op === '==' || op === '!=') {
+    const equal =
+      a === 'today' || b === 'today'
+        ? toDateTimestamp(a) === toDateTimestamp(b)
+        : String(a) === String(b)
+    return op === '==' ? equal : !equal
+  }
   if (a === null || b === null) return false
   // 日期比较：任一侧为日期语义，日期字符串和时间戳可在任意一侧
   const leftIsDate =
@@ -202,6 +207,17 @@ function arithmetic(
   }
 }
 
+// 按十进制位判断进位，避免 1.005 * 100 的浮点误差
+function roundDecimal(num: number, places: number): number {
+  const [base, exponent] = Math.abs(num).toExponential().split('e')
+  const digits = base.replace('.', '')
+  const keep = Number(exponent) + 1 + places
+  if (keep >= digits.length) return num
+  if (keep < 0) return 0
+  const rounded = Number(digits.slice(0, keep)) + Number(digits[keep] >= '5')
+  return Number(`${Math.sign(num) * rounded}e${-places}`)
+}
+
 function evalCall(name: string, args: IEvalValue[]): IEvalValue {
   const resolved = (index: number): IResolvedValue => {
     const arg = args[index]
@@ -238,8 +254,8 @@ function evalCall(name: string, args: IEvalValue[]): IEvalValue {
       const num = toNumber(toPrimitive(args[0]))
       if (!Number.isFinite(num)) return { kind: 'plain', value: null }
       const digits = args[1] ? Number(toPrimitive(args[1])) : 0
-      const factor = 10 ** (Number.isFinite(digits) ? digits : 0)
-      return { kind: 'plain', value: Math.round(num * factor) / factor }
+      const places = Number.isFinite(digits) ? Math.trunc(digits) : 0
+      return { kind: 'plain', value: roundDecimal(num, places) }
     }
     case 'floor':
     case 'ceil':
