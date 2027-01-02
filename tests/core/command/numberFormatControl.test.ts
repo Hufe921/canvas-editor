@@ -4,6 +4,7 @@ import { ControlType } from '@/editor/dataset/enum/Control'
 import { ElementType } from '@/editor/dataset/enum/Element'
 import type { IControl, IControlNumberFormat } from '@/editor/interface/Control'
 import type { IElement } from '@/editor/interface/Element'
+import { isElementTraceDeleted } from '@/editor/utils/element'
 
 const EN = { thousandsSeparator: ',', decimalPlaces: 2 }
 const DE = { thousandsSeparator: '.', decimalSeparator: ',' }
@@ -297,6 +298,28 @@ describe('数值控件格式', () => {
       })
     }
   )
+
+  it('切换分隔符时仅格式化当前数值，保留删除留痕', () => {
+    ctx = createTestEditor({
+      data: [numberControl('c1', '1234', { thousandsSeparator: ',' })],
+      options: { trace: { disabled: false } }
+    })
+    const { command } = ctx.editor
+    command.executeSetControlValue({ id: 'c1', value: '1934' })
+    const elements = () => command.getValue().data.main[0].control!.value!
+    const previous = elements().filter(isElementTraceDeleted)
+    expect(previous.map(el => el.value)).toEqual(['2'])
+    command.executeSetControlProperties({
+      id: 'c1',
+      properties: { numberExclusiveOptions: { format: DE } }
+    })
+    expect(getControl('c1')).toMatchObject({
+      value: '1934',
+      innerText: '1.934'
+    })
+    expect(elements().map(el => el.value).join('')).toBe('1.9234')
+    expect(elements().filter(isElementTraceDeleted)).toEqual(previous)
+  })
 
   it('变更格式：已有值按新格式重排；解除格式还原为标准数值', () => {
     create([numberControl('c1', '1234.5', EN, { conceptId: 'n1' })])

@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import { AreaMode } from '../../../src/editor/dataset/enum/Area'
 import { EditorMode } from '../../../src/editor/dataset/enum/Editor'
 import { ElementType } from '../../../src/editor/dataset/enum/Element'
+import { TitleLevel } from '../../../src/editor/dataset/enum/Title'
 import { createTestEditor } from '../../factories/editor'
 import { TraceType } from '../../../src/editor/dataset/enum/Trace'
 
@@ -15,6 +16,26 @@ describe('文档级命令', () => {
     ctx.editor.command.executeInsertElementList([{ value: 'hello' }])
     ctx.editor.command.executeSetValue({ main: [{ value: 'world' }] })
     expect(ctx.editor.command.getText().main).toContain('world')
+  })
+
+  it('同级单字标题分别取值，留痕删除第二个标题后合并正文', () => {
+    const title = (id: string) => ({
+      type: ElementType.TITLE,
+      level: TitleLevel.FIRST,
+      title: { conceptId: 'section' },
+      value: '',
+      valueList: [{ id, value: id }]
+    })
+    ctx = createTestEditor({
+      data: [title('甲'), { value: '一' }, title('乙'), { value: '二' }],
+      options: { trace: { disabled: false } }
+    })
+    const { command } = ctx.editor
+    const read = () =>
+      command.getTitleValue({ conceptId: 'section' })?.map(item => item.value)
+    expect(read()).toEqual(['一', '二'])
+    command.executeDeleteElementById({ id: '乙' })
+    expect(read()).toEqual(['一二'])
   })
 
   it('插入和更新区域时复用同一份内容不影响其他区域', () => {

@@ -62,11 +62,48 @@ import { IElement, ITraceRecord } from '../interface/Element'
 import { ITd } from '../interface/table/Td'
 import { ITr } from '../interface/table/Tr'
 import { mergeOption } from './option'
-import { formatNumberValueElementList, getNumberFormat } from './numberFormat'
+import {
+  formatNumberValueElementList,
+  getNumberFormat,
+  type INumberFormat
+} from './numberFormat'
 
 export function isElementTraceDeleted(element: IElement): boolean {
   const records = element.trace
   return records?.[records.length - 1]?.type === TraceType.DELETED
+}
+
+export function formatNumberControlValue(
+  valueList: IElement[],
+  format: INumberFormat | null,
+  sourceFormat: INumberFormat = format!
+): boolean {
+  if (!format) return false
+  if (!valueList.some(isElementTraceDeleted)) {
+    return formatNumberValueElementList(valueList, format, sourceFormat)
+  }
+  // 删除留痕不参与数值解析，按原数字位置保留，千分位不占位
+  const visible = valueList.filter(el => !isElementTraceDeleted(el))
+  const last = visible[visible.length - 1]
+  if (!formatNumberValueElementList(visible, format, sourceFormat)) return false
+  const result: IElement[] = []
+  let i = 0
+  for (const el of valueList) {
+    if (isElementTraceDeleted(el)) {
+      result.push(el)
+    } else if (el === last) {
+      result.push(...visible.slice(i))
+    } else {
+      if (visible[i]?.value === format.thousandsSeparator) {
+        result.push(visible[i++])
+      }
+      if (el.value !== sourceFormat.thousandsSeparator && i < visible.length) {
+        result.push(visible[i++])
+      }
+    }
+  }
+  valueList.splice(0, valueList.length, ...result)
+  return true
 }
 
 export function getNonDeletedElementList(elementList: IElement[]): IElement[] {
@@ -637,7 +674,7 @@ export function formatElementList(
             isForceCompensation: false
           })
           // 数值控件配置了格式：初始值按格式显示
-          formatNumberValueElementList(valueList, getNumberFormat(el.control))
+          formatNumberControlValue(valueList, getNumberFormat(el.control))
           for (let v = 0; v < valueList.length; v++) {
             const element = valueList[v]
             const value = element.value

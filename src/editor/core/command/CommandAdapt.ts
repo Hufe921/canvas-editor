@@ -2972,13 +2972,12 @@ export class CommandAdapt {
         if (element?.title?.conceptId !== conceptId) continue
         // 先查找到标题，后循环至同级或上级标题处停止
         const valueList: IElement[] = []
-        let j = i
-        while (j < elementList.length) {
-          const nextElement = elementList[j]
-          j++
+        for (; i < elementList.length; i++) {
+          const nextElement = elementList[i]
           if (element.titleId === nextElement.titleId) continue
           if (
             nextElement.level &&
+            !isElementTraceDeleted(nextElement) &&
             titleOrderNumberMapping[nextElement.level] <=
               titleOrderNumberMapping[element.level!]
           ) {
@@ -2993,7 +2992,6 @@ export class CommandAdapt {
           elementList: zipElementList(nonDeletedValueList, { isClone: false }),
           zone
         })
-        i = j
       }
     }
     const data = [

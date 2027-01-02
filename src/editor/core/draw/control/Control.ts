@@ -44,6 +44,7 @@ import {
 import {
   formatElementContext,
   formatElementList,
+  formatNumberControlValue,
   getControlPlaceholderElementList,
   getNonHideElementIndex,
   isElementTraceDeleted,
@@ -76,7 +77,6 @@ import { IRowElement } from '../../../interface/Row'
 import { RowFlex } from '../../../dataset/enum/Row'
 import {
   formatNumberText,
-  formatNumberValueElementList,
   getNumberFormat,
   getNumberValueText,
   parseNumberText,
@@ -1627,13 +1627,11 @@ export class Control {
         continue
       }
       if (element.controlComponent !== ControlComponent.VALUE) break
-      // 含留痕删除元素时不处理
-      if (isElementTraceDeleted(element)) return
       valueList.push(element)
     }
     const length = valueList.length
     if (
-      formatNumberValueElementList(
+      formatNumberControlValue(
         valueList,
         nextFormat || PLAIN_NUMBER_FORMAT,
         preFormat || PLAIN_NUMBER_FORMAT
