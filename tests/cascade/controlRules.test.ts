@@ -119,6 +119,23 @@ describe('控件自身规则', () => {
     expect(getMenstrualControl(ctx).required).toBe(true)
   })
 
+  it('替换内容只重置被替换区域内同 ID 控件的规则基线', () => {
+    const rule = {
+      expression: "getContext('locked') == 1",
+      effects: { required: true }
+    }
+    ctx = createRuleEditor({ locked: 1 }, rule)
+    const { command } = ctx.editor
+    command.executeSetValue({ header: [{ value: '页眉' }] })
+    command.executeUpdateRuleContext({ locked: 0 })
+    expect(command.executeValidate()).toHaveLength(0)
+
+    const main = buildData(rule)
+    main[0].control!.required = true
+    command.executeSetValue({ main })
+    expect(command.executeValidate()).toHaveLength(1)
+  })
+
   it('解除禁用时保留其他规则设置的必填状态', () => {
     const data = buildData({ expression: 'true', effects: { required: true } })
     data[0].control!.rules!.push({

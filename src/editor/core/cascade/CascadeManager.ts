@@ -426,6 +426,18 @@ export class CascadeManager {
     return true
   }
 
+  // 仅重置本次载入的控件，避免同 ID 控件沿用旧文档的属性
+  public resetControlBaselines(elementList: IElement[]) {
+    if (!this.controlBaselines.size) return
+    for (const element of elementList) {
+      if (element.controlId) this.controlBaselines.delete(element.controlId)
+      if (!element.trList) continue
+      for (const tr of element.trList) {
+        for (const td of tr.tdList) this.resetControlBaselines(td.value)
+      }
+    }
+  }
+
   // 控件属性基线记录（controlId 级，首次记录后不覆盖）
   private recordControlBaseline(element: IElement, prop: EffectProp): void {
     const controlId = element.controlId

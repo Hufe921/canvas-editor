@@ -1847,6 +1847,7 @@ export class Draw {
         editorOptions: this.options,
         isForceCompensation: true
       })
+      this.cascadeManager.resetControlBaselines(data)
     })
     this.setEditorData({
       header,
