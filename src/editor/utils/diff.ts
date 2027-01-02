@@ -396,12 +396,12 @@ function markElementTree(elementList: IElement[], type: TraceType) {
 }
 
 // 表格内容对比：行、单元格按下标配对，单元格内容递归对比
-function mergeTableTrList(
-  oldTrList: ITr[] | undefined,
-  newTrList: ITr[] | undefined
-): ITr[] {
-  const oldList = oldTrList || []
-  const newList = newTrList || []
+function mergeTableTrList(oldTable: IElement, newTable: IElement): ITr[] {
+  const oldList = oldTable.trList || []
+  const newList = newTable.trList || []
+  const { colgroup } = newTable
+  const newColCount = colgroup?.length || 0
+  let mergedColCount = newColCount
   const result: ITr[] = []
   const rowCount = Math.min(oldList.length, newList.length)
   for (let r = 0; r < rowCount; r++) {
@@ -416,20 +416,26 @@ function mergeTableTrList(
       )
     }
     // 多余单元格：旧版本标记删除，新版本标记新增
+    let rowCols = newColCount
     for (let d = tdCount; d < oldTdList.length; d++) {
       markElementTree(oldTdList[d].value, TraceType.DELETED)
-      newTr.tdList.push(oldTdList[d])
+      newTdList.push(oldTdList[d])
+      rowCols += oldTdList[d].colspan
     }
-    for (let d = tdCount; d < newTdList.length; d++) {
+    mergedColCount = Math.max(mergedColCount, rowCols)
+    for (let d = oldTdList.length; d < newTdList.length; d++) {
       markElementTree(newTdList[d].value, TraceType.INSERTED)
     }
     result.push(newTr)
   }
   // 多余行：旧版本整行标记删除，新版本整行标记新增
   for (let r = rowCount; r < oldList.length; r++) {
+    let rowCols = 0
     for (const td of oldList[r].tdList) {
       markElementTree(td.value, TraceType.DELETED)
+      rowCols += td.colspan
     }
+    mergedColCount = Math.max(mergedColCount, rowCols)
     result.push(oldList[r])
   }
   for (let r = rowCount; r < newList.length; r++) {
@@ -437,6 +443,12 @@ function mergeTableTrList(
       markElementTree(td.value, TraceType.INSERTED)
     }
     result.push(newList[r])
+  }
+  // 补回删除单元格所需的列宽，未指定列宽的表格仍由排版时平分
+  if (colgroup?.length) {
+    for (let i = newColCount; i < mergedColCount; i++) {
+      colgroup.push(oldTable.colgroup?.[i] ?? { width: colgroup[i - 1].width })
+    }
   }
   return result
 }
@@ -469,7 +481,7 @@ function mergeAnchorUnit(
       return [newElement]
     }
     if (oldElement.trList || newElement.trList) {
-      newElement.trList = mergeTableTrList(oldElement.trList, newElement.trList)
+      newElement.trList = mergeTableTrList(oldElement, newElement)
       return [newElement]
     }
   }

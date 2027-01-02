@@ -186,13 +186,17 @@ describe('compareElementList-嵌套结构', () => {
     valueList: toElements(text)
   })
 
-  const toTable = (text: string): IElement => ({
+  const toTable = (...cells: string[]): IElement => ({
     type: ElementType.TABLE,
     value: '',
     trList: [
       {
         height: 30,
-        tdList: [{ colspan: 1, rowspan: 1, value: toElements(text) }]
+        tdList: cells.map(text => ({
+          colspan: 1,
+          rowspan: 1,
+          value: toElements(text)
+        }))
       }
     ]
   })
@@ -255,6 +259,36 @@ describe('compareElementList-嵌套结构', () => {
     const value = result[0].trList![0].tdList[0].value
     expect(traceText(value, TraceType.INSERTED)).toBe('新')
     expect(traceText(value, TraceType.DELETED)).toBe('旧')
+  })
+
+  it('删列对比保留新版列宽，并补回删除列的原宽度', () => {
+    const oldTable = toTable('首列保持不变', '甲', '乙')
+    const newTable = toTable('首列保持不变')
+    oldTable.colgroup = [{ width: 100 }, { width: 80 }, { width: 90 }]
+    newTable.colgroup = [{ width: 120 }]
+    const [table] = compareElementList([oldTable], [newTable])
+    expect(table.colgroup?.map(col => col.width)).toEqual([120, 80, 90])
+    expect(newTable.colgroup).toHaveLength(1)
+  })
+
+  it('旧表未指定列宽时，按删除单元格的跨列数补齐宽度', () => {
+    const oldTable = toTable('首列保持不变', '旧')
+    oldTable.trList![0].tdList[1].colspan = 2
+    const newTable = toTable('首列保持不变')
+    newTable.colgroup = [{ width: 120 }]
+    const [table] = compareElementList([oldTable], [newTable])
+    expect(table.colgroup?.map(col => col.width)).toEqual([120, 120, 120])
+  })
+
+  it('表格增删列只标记对应的留痕，已删文字不进入正文', () => {
+    const one = toTable('首列保持不变')
+    const two = toTable('首列保持不变', '旧')
+    const removed = compareElementList([two], [one])
+    const added = compareElementList([one], [two])
+    const lastCell = (list: IElement[]) => list[0].trList![0].tdList[1].value
+    expect(lastCell(removed)[0].trace).toEqual([{ type: TraceType.DELETED }])
+    expect(lastCell(added)[0].trace).toEqual([{ type: TraceType.INSERTED }])
+    expect(lastCell(getNonTraceElementList(removed))).toEqual([])
   })
 
   it('整个控件被删除：子树整体标记 DELETED', () => {
