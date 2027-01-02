@@ -377,6 +377,7 @@ export class Area {
       startPageNo: areaInfo.positionList[0].pageNo,
       endPageNo: areaInfo.positionList[areaInfo.positionList.length - 1].pageNo,
       value: zipElementList(getNonDeletedElementList(areaInfo.elementList), {
+        extraPickAttrs: ['controlId'],
         isClone: false
       })
     }

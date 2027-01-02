@@ -4,6 +4,7 @@ import {
   ControlType
 } from '../../../src/editor/dataset/enum/Control'
 import { ElementType } from '../../../src/editor/dataset/enum/Element'
+import { MoveDirection } from '../../../src/editor/dataset/enum/Observer'
 import { TextDecorationStyle } from '../../../src/editor/dataset/enum/Text'
 import { Draw } from '../../../src/editor/core/draw/Draw'
 import { EventBus } from '../../../src/editor/core/event/eventbus/EventBus'
@@ -192,6 +193,41 @@ describe('控件命令', () => {
         value: 'val'
       })
     }).not.toThrow()
+  })
+
+  it('双向跳转跳过隐藏和留痕删除的控件', () => {
+    ctx = createTestEditor({
+      options: { trace: { disabled: false } },
+      data: ['a', 'b', 'c', 'd'].map(controlId => ({
+        type: ElementType.CONTROL,
+        controlId,
+        value: '',
+        control: {
+          type: ControlType.TEXT,
+          hide: controlId === 'b',
+          value: [{ value: controlId }]
+        }
+      }))
+    })
+    const { command } = ctx.editor
+    command.executeRemoveControl({ id: 'c' })
+    command.executeLocationControl('a')
+    command.executeJumpControl()
+    command.executeInsertElementList([{ value: '新' }])
+    expect(command.getControlValue({ id: 'd' })?.[0]?.value).toBe('新d')
+    command.executeJumpControl({ direction: MoveDirection.UP })
+    command.executeInsertElementList([{ value: '新' }])
+    expect(command.getControlValue({ id: 'a' })?.[0]?.value).toBe('a新')
+  })
+
+  it('区域原样写回后保留表格内控件的 ID', () => {
+    ctx = createTestEditor()
+    const { command } = ctx.editor
+    const value = [table([choice(ControlType.SELECT)])]
+    command.executeInsertArea({ id: 'a', area: {}, value })
+    const area = command.getAreaValue({ id: 'a' })!
+    command.executeSetAreaValue({ id: 'a', value: area.value })
+    expect(command.getControlValue({ id: 'choice' })?.[0]?.value).toBe('A')
   })
 
   it('定位留痕删除的控件后仍在原光标处输入', () => {

@@ -1853,6 +1853,14 @@ export class Control {
     this.controlBorder.render(ctx)
   }
 
+  private shouldSkipControl(element: IElement) {
+    return (
+      isElementTraceDeleted(element) ||
+      (!this.draw.isDesignMode() &&
+        (element.hide || element.control?.hide || element.area?.hide))
+    )
+  }
+
   public getPreControlContext(): INextControlContext | null {
     if (!this.activeControl) return null
     const position = this.draw.getPosition()
@@ -1860,12 +1868,13 @@ export class Control {
     if (!positionContext) return null
     const controlElement = this.activeControl.getElement()
     // 获取上一个控件上下文本信息
-    function getPreContext(
+    const getPreContext = (
       elementList: IElement[],
       start: number
-    ): INextControlContext | null {
+    ): INextControlContext | null => {
       for (let e = start; e > 0; e--) {
         const element = elementList[e]
+        if (this.shouldSkipControl(element)) continue
         // 表格元素
         if (element.type === ElementType.TABLE) {
           const trList = element.trList || []
@@ -1981,12 +1990,13 @@ export class Control {
     if (!positionContext) return null
     const controlElement = this.activeControl.getElement()
     // 获取下一个控件上下文本信息
-    function getNextContext(
+    const getNextContext = (
       elementList: IElement[],
       start: number
-    ): INextControlContext | null {
+    ): INextControlContext | null => {
       for (let e = start; e < elementList.length; e++) {
         const element = elementList[e]
+        if (this.shouldSkipControl(element)) continue
         // 表格元素
         if (element.type === ElementType.TABLE) {
           const trList = element.trList || []
