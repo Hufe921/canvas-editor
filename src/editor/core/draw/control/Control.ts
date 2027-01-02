@@ -47,6 +47,7 @@ import {
   formatNumberControlValue,
   getControlPlaceholderElementList,
   getNonHideElementIndex,
+  getSelectText,
   isElementTraceDeleted,
   getOutermostOwner,
   pickElementAttr,
@@ -1249,7 +1250,7 @@ export class Control {
         ) {
           continue
         }
-        const { type, code, valueSets } = element.control
+        const { type, code } = element.control
         let j = i
         let textControlValue = ''
         const textControlElementList = []
@@ -1298,19 +1299,13 @@ export class Control {
           type === ControlType.CHECKBOX ||
           type === ControlType.RADIO
         ) {
-          const innerText = code
-            ?.split(',')
-            .map(
-              selectCode =>
-                valueSets?.find(valueSet => valueSet.code === selectCode)?.value
-            )
-            .filter(Boolean)
-            .join('')
           result.push({
             ...element.control,
             zone,
             value: code || null,
-            innerText: innerText || null
+            innerText: code
+              ? getSelectText(element.control, code.split(','))
+              : null
           })
         }
         i = j

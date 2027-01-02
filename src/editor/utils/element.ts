@@ -164,7 +164,9 @@ export function getSelectText(control: IControl, codes: string[]) {
     const option = valueSets.find(v => v.code === code)
     if (option && !isNonValue(option.value)) values.push(option.value)
   }
-  return values.join(multiSelectDelimiter || ',') || null
+  const delimiter =
+    control.type === ControlType.SELECT ? multiSelectDelimiter || ',' : ''
+  return values.join(delimiter) || null
 }
 
 export function getControlPlaceholderElementList(

@@ -20,7 +20,6 @@ import {
 import { IEditorOption } from '../../../../interface/Editor'
 import { IElement } from '../../../../interface/Element'
 import {
-  isArrayEqual,
   omitObject,
   pickObject,
   scrollIntoView,
@@ -376,17 +375,9 @@ export class SelectControl implements IControlInstance {
     }
     const elementList = context.elementList || this.control.getElementList()
     const range = context.range || this.control.getRange()
-    const control = this.element.control!
-    const newCodes = code?.split(this.VALUE_DELIMITER) || []
-    // 缓存旧值
-    const oldCode = control.code
-    const oldCodes = control.code?.split(this.VALUE_DELIMITER) || []
-    // 选项相同时无需重复渲染
-    const isMultiSelect = control.isMultiSelect
-    if (
-      (!isMultiSelect && code === oldCode) ||
-      (isMultiSelect && isArrayEqual(oldCodes, newCodes))
-    ) {
+    const { code: oldCode, isMultiSelect, valueSets } = this.element.control!
+    // 多选的编码顺序决定显示顺序
+    if (code === oldCode) {
       this.control.repaintControl({
         curIndex: range.startIndex,
         isCompute: false,
@@ -395,9 +386,9 @@ export class SelectControl implements IControlInstance {
       this.destroy()
       return
     }
-    const valueSets = control.valueSets
     if (!Array.isArray(valueSets) || !valueSets.length) return
     // 转换文本
+    const newCodes = code?.split(this.VALUE_DELIMITER) || []
     const text = this.getText(newCodes)
     if (!text) {
       // 之前存在内容时清空文本

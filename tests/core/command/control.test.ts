@@ -58,7 +58,13 @@ describe('控件命令', () => {
     expect(command.getText().main).toBe('乙、甲')
     command.executeSetValue(command.getValue().data)
     expect(command.getText().main).toBe('乙、甲')
-    expect(command.getControlValue({ id: 'choice' })?.[0]?.value).toBe('B,A')
+    expect(command.getControlValue({ id: 'choice' })?.[0]).toMatchObject({
+      value: 'B,A',
+      innerText: '乙、甲'
+    })
+    command.executeSetControlValue({ id: 'choice', value: 'A,B' })
+    expect(command.getText().main).toBe('甲、乙')
+    expect(command.getControlValue({ id: 'choice' })?.[0]?.value).toBe('A,B')
   })
 
   it('撤销和重做下拉选择时，文字与保存的编码一致', () => {
