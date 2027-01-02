@@ -266,6 +266,16 @@ describe('形状', () => {
     expect(draw.getPosition().getPositionContext().isShapeObject).toBeFalsy()
   })
 
+  it('编辑形状文字时禁止插入脚注和文本框', () => {
+    const context = createDraw([createShapeElement()])
+    draw = context.draw
+    const { command } = context
+    command.executeLocationShape('shape-1', { isSelectObject: false })
+    const value = [{ value: '注释' }]
+    expect(command.executeInsertFootnote({ value })).toBeNull()
+    expect(command.executeInsertTextBox({ value })).toBeNull()
+  })
+
   it('移动旋转复用文字排版，改宽度后重新换行', () => {
     draw = createDraw([createShapeElement()]).draw
     const layout = draw.getShape().getLayoutById('shape-1')!

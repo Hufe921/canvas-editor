@@ -3132,12 +3132,12 @@ export class CommandAdapt {
         position === LocationPosition.BEFORE ? range.startIndex : range.endIndex
     } else if (isNumber(rowNo)) {
       // 根据行号定位
-      const rowList = this.draw.getOriginalRowList()
+      const row = this.draw.getRowList()[rowNo]
+      if (!row) return
       curIndex =
         position === LocationPosition.BEFORE
-          ? rowList[rowNo]?.startIndex
-          : rowList[rowNo + 1]?.startIndex - 1
-      if (!isNumber(curIndex)) return
+          ? row.startIndex
+          : row.startIndex + row.elementList.length - 1
       this.range.setRange(curIndex, curIndex)
     } else {
       // 默认文档首尾

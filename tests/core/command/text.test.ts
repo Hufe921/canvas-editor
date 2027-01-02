@@ -5,6 +5,18 @@ describe('文本与选区命令', () => {
   let ctx: ReturnType<typeof createTestEditor>
   afterEach(() => ctx?.destroy())
 
+  it.each([
+    ['甲乙', 0, '甲乙新'],
+    ['甲乙\n丙丁', 1, '甲乙\n丙丁新'],
+    ['甲乙\n丙丁', 0, '甲乙新\n丙丁']
+  ] as const)('按行号聚焦后在行尾插入（%#）', (value, rowNo, expected) => {
+    ctx = createTestEditor({ data: [{ value }] })
+    const { command } = ctx.editor
+    command.executeFocus({ rowNo })
+    command.executeInsertElementList([{ value: '新' }])
+    expect(command.getText().main).toBe(expected)
+  })
+
   it('executeInsertElementList 插入元素', () => {
     ctx = createTestEditor()
     ctx.editor.command.executeFocus()

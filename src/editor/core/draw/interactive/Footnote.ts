@@ -324,6 +324,7 @@ export class Footnote {
       this.draw.getControl().getIsRangeWithinControl() ||
       this.draw.getPosition().getPositionContext().isTable ||
       this.draw.getPosition().getPositionContext().isFootnote ||
+      this.draw.getPosition().getPositionContext().isShape ||
       this.draw.getPosition().getPositionContext().isTextBox
     ) {
       return null

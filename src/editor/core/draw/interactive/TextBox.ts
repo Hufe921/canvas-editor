@@ -394,6 +394,7 @@ export class TextBox {
       this.draw.getControl().getIsRangeWithinControl() ||
       positionContext.isTable ||
       positionContext.isFootnote ||
+      positionContext.isShape ||
       positionContext.isTextBox
     ) {
       return null
