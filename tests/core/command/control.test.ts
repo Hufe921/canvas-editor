@@ -155,6 +155,19 @@ describe('控件命令', () => {
     expect(command.getText().main).toBe('Name: John Smith.')
   })
 
+  it('更新外层表格样式后仍能按原 ID 读写内表控件', () => {
+    const inner = table([choice(ControlType.SELECT)])
+    ctx = createTestEditor({ data: [{ ...table([inner]), id: 'outer' }] })
+    const { command } = ctx.editor
+    command.executeUpdateElementById({
+      id: 'outer',
+      properties: { borderColor: 'blue' }
+    })
+    expect(command.getValue().data.main[0].borderColor).toBe('blue')
+    command.executeSetControlValue({ id: 'choice', value: 'B' })
+    expect(command.getControlValue({ id: 'choice' })?.[0]?.value).toBe('B')
+  })
+
   it('定位嵌套表格中的控件后只向内层控件输入', () => {
     const control: IElement = {
       type: ElementType.CONTROL,

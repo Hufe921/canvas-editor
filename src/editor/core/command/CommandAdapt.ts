@@ -2290,7 +2290,7 @@ export class CommandAdapt {
             }
           ],
           {
-            extraPickAttrs: ['id']
+            extraPickAttrs: ['id', 'controlId']
           }
         )
         // 区域上下文提取
