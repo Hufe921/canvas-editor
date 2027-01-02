@@ -2643,11 +2643,12 @@ export class CommandAdapt {
       .getGroup()
       .getContextByGroupId(elementList, groupId)
     if (!context) return null
-    const { isTable, index, trIndex, tdIndex, endIndex } = context
+    const { isTable, endIndex } = context
     // 组所在的元素列表（主体或表格单元格内）
-    const groupElementList = isTable
-      ? elementList[index!].trList![trIndex!].tdList[tdIndex!].value
-      : elementList
+    const td = isTable
+      ? this.position.getTableTdByContext(elementList, context)
+      : null
+    const groupElementList = td?.value ?? elementList
     // 组的起始索引
     let startIndex = endIndex
     while (
@@ -2658,8 +2659,7 @@ export class CommandAdapt {
     }
     // 组的位置信息列表
     const positionList = isTable
-      ? this.position.getTableTdByContext(elementList, context)?.positionList ||
-        []
+      ? td?.positionList || []
       : this.position.getOriginalMainPositionList()
     const groupPositionList = positionList.slice(startIndex, endIndex + 1)
     if (!groupPositionList.length) return null
@@ -2708,18 +2708,9 @@ export class CommandAdapt {
       .getContextByGroupId(elementList, groupId)
     if (!context) return
     this.zone.setZone(EditorZone.MAIN)
-    const { isTable, index, trIndex, tdIndex, tdId, trId, tableId, endIndex } =
-      context
-    this.position.setPositionContext({
-      isTable,
-      index,
-      trIndex,
-      tdIndex,
-      tdId,
-      trId,
-      tableId
-    })
-    this.range.setRange(endIndex, endIndex)
+    const { startIndex, endIndex, ...positionContext } = context
+    this.position.setPositionContext(positionContext)
+    this.range.setRange(startIndex, endIndex)
     this.draw.render({
       curIndex: endIndex,
       isCompute: false,

@@ -104,15 +104,21 @@ export class Group {
             const td = tr.tdList[d]
             const range = this.getContextByGroupId(td.value, groupId)
             if (range) {
-              return {
-                ...range,
-                isTable: true,
+              const { tablePath = [] } = range
+              tablePath.unshift({
                 index: e,
                 trIndex: r,
                 tdIndex: d,
                 tdId: td.id,
                 trId: tr.id,
-                tableId: element.tableId
+                tableId: element.id
+              })
+              return {
+                ...range,
+                ...tablePath[tablePath.length - 1],
+                isTable: true,
+                index: e,
+                tablePath
               }
             }
           }

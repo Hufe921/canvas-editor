@@ -1,5 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { EditorZone } from '@/editor/dataset/enum/Editor'
+import { ElementType } from '@/editor/dataset/enum/Element'
+import type { IElement } from '@/editor/interface/Element'
 import { createTestEditor } from '../../factories/editor'
 
 describe('成组命令', () => {
@@ -26,6 +28,27 @@ describe('成组命令', () => {
     command.executeLocationGroup('a')
     command.executeInsertElementList([{ value: '新' }])
     expect(command.getText()).toMatchObject({ header: '页眉', main: '正文新' })
+  })
+
+  it('嵌套表格的批注矩形和输入位置均以目标单元格为准', () => {
+    const table = (...rows: IElement[][]): IElement => ({
+      type: ElementType.TABLE,
+      value: '',
+      trList: rows.map(value => ({
+        height: 42,
+        tdList: [{ colspan: 1, rowspan: 1, value }]
+      }))
+    })
+    const inner = table(
+      [{ value: '表头' }],
+      [{ value: '内\n文', groupIds: ['a'] }]
+    )
+    ctx = createTestEditor({ data: [table([{ value: '外部资料' }, inner])] })
+    const { command } = ctx.editor
+    expect(command.getGroupRectList('a')).toHaveLength(2)
+    command.executeLocationGroup('a')
+    command.executeInsertElementList([{ value: '新' }])
+    expect(command.getText().main.replace(/\s/g, '')).toBe('外部资料表头内文新')
   })
 
   it('getGroupRectList 返回组矩形列表', () => {
