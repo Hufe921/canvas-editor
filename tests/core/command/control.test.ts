@@ -74,9 +74,13 @@ describe('控件命令', () => {
     expect(command.getValue().data.main[0].control?.code).toBe('B')
   })
 
-  it.each([ControlType.CHECKBOX, ControlType.RADIO])(
+  it.each([
+    [ControlType.CHECKBOX, 'B'],
+    [ControlType.RADIO, 'B'],
+    [ControlType.SELECT, 'invalid']
+  ] as const)(
     '%s 批量赋值每个控件只通知一次，且一次撤销全部还原',
-    type => {
+    (type, value) => {
       const note: IElement = {
         type: ElementType.CONTROL,
         value: '',
@@ -89,7 +93,7 @@ describe('控件命令', () => {
       eventBus.on('controlContentChange', e => ids.push(e.controlId))
       command.executeFocus()
       command.executeSetControlValueList([
-        { id: 'choice', value: 'B' },
+        { id: 'choice', value },
         { id: 'note', value: '改' }
       ])
       expect(ids).toEqual(['choice', 'note'])
@@ -474,6 +478,31 @@ describe('控件命令', () => {
     hitCheckbox(element, draw as any)
 
     expect(setSelect).toHaveBeenCalledWith(['a', 'b'])
+  })
+
+  it.each([
+    { preText: '', value: null },
+    { preText: '日期：', value: [{ value: '2024-01-01' }] }
+  ])('无占位符的日期控件连续赋值保留前文本“$preText”', initial => {
+    ctx = createTestEditor({
+      data: [
+        {
+          type: ElementType.CONTROL,
+          controlId: 'date',
+          value: '',
+          control: { type: ControlType.DATE, ...initial }
+        }
+      ]
+    })
+    const { command } = ctx.editor
+    command.executeSetControlValue({ id: 'date', value: '2025-01-01' })
+    const canvas = ctx.container.querySelector('canvas')!
+    const fillText = vi.spyOn(canvas.getContext('2d')!, 'fillText')
+    fillText.mockClear()
+    command.executeSetControlValue({ id: 'date', value: '2025-01-02' })
+    const text = fillText.mock.calls.map(call => call[0]).join('')
+    fillText.mockRestore()
+    expect(text).toContain(`${initial.preText}2025-01-02`)
   })
 
   it('留痕开启时日期控件连续改值不残留旧值字符', () => {

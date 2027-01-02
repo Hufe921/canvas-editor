@@ -405,7 +405,7 @@ export class SelectControl implements IControlInstance {
         const prefixIndex = this.clearSelect(context, {
           isIgnoreDeletedRule: options.isIgnoreDeletedRule
         })
-        if (~prefixIndex) {
+        if (~prefixIndex && !context.range) {
           this.control.repaintControl({
             curIndex: prefixIndex
           })

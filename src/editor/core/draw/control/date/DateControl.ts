@@ -142,7 +142,7 @@ export class DateControl implements IControlInstance {
     if (!isIgnoreDisabledRule && this.control.getIsDisabledControl(context)) {
       return -1
     }
-    const range = this.control.getValueRange(context)
+    const range = context.range || this.control.getValueRange(context)
     if (!range) return -1
     const { startIndex, endIndex } = range
     if (!~startIndex || !~endIndex) return -1
