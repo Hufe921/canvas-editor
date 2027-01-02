@@ -194,6 +194,29 @@ describe('控件命令', () => {
     }).not.toThrow()
   })
 
+  it('定位留痕删除的控件后仍在原光标处输入', () => {
+    ctx = createTestEditor({
+      options: { trace: { disabled: false } },
+      data: [
+        { value: '前' },
+        {
+          type: ElementType.CONTROL,
+          controlId: 'a',
+          value: '',
+          control: { type: ControlType.TEXT, value: [{ value: '甲' }] }
+        },
+        { value: '后' }
+      ]
+    })
+    const { command } = ctx.editor
+    command.executeRemoveControl({ id: 'a' })
+    command.executeSetRange(0, 0)
+    command.executeLocationControl('a')
+    command.executeInsertElementList([{ value: '新' }])
+    expect(command.getText().main).toBe('新前后')
+    expect(command.getControlValue({ id: 'a' })).toEqual([])
+  })
+
   it('同一字段赋值时跳过留痕删除的控件', () => {
     ctx = createTestEditor({
       options: { trace: { disabled: false } },

@@ -2796,6 +2796,7 @@ export class CommandAdapt {
       while (i < elementList.length) {
         const element = elementList[i]
         i++
+        if (isElementTraceDeleted(element)) continue
         if (element.type === ElementType.TABLE) {
           const trList = element.trList!
           for (let r = 0; r < trList.length; r++) {
