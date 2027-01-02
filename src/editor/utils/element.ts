@@ -192,6 +192,20 @@ export function getControlPlaceholderElementList(
   return result
 }
 
+function inheritTableArea(table: IElement) {
+  for (const tr of table.trList!) {
+    for (const td of tr.tdList) {
+      for (const value of td.value) {
+        // 单元格内的独立区域不继承外层区域
+        if (value.areaId && value.areaId !== table.areaId) continue
+        value.areaId = table.areaId
+        value.area = table.area
+        if (value.type === ElementType.TABLE) inheritTableArea(value)
+      }
+    }
+  }
+}
+
 interface IFormatElementListOption {
   isHandleFirstElement?: boolean // 根据上下文确定首字符处理逻辑（处理首字符补偿）
   isForceCompensation?: boolean // 强制补偿字符
@@ -335,21 +349,7 @@ export function formatElementList(
           if (el.hint && !value.hint) {
             value.hint = el.hint
           }
-          if (value.type === ElementType.TABLE) {
-            const trList = value.trList!
-            for (let r = 0; r < trList.length; r++) {
-              const tr = trList[r]
-              for (let d = 0; d < tr.tdList.length; d++) {
-                const td = tr.tdList[d]
-                const tdValueList = td.value
-                for (let t = 0; t < tdValueList.length; t++) {
-                  const tdValue = tdValueList[t]
-                  tdValue.areaId = el.areaId || areaId
-                  tdValue.area = el.area
-                }
-              }
-            }
-          }
+          if (value.type === ElementType.TABLE) inheritTableArea(value)
           elementList.splice(i, 0, value)
           i++
         }

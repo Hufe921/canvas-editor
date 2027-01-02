@@ -286,6 +286,34 @@ describe('控件命令', () => {
     expect(command.getText().main).toBe('甲')
   })
 
+  it('按区域读写嵌套表格控件，保留单元格内的独立区域', () => {
+    const area = (areaId: string, child: IElement): IElement => ({
+      type: ElementType.AREA,
+      areaId,
+      area: {},
+      value: '',
+      valueList: [child]
+    })
+    const field = choice(ControlType.SELECT)
+    const other = area('inner', {
+      ...choice(ControlType.SELECT),
+      controlId: 'other'
+    })
+    ctx = createTestEditor({
+      data: [area('outer', table([table([field, other])]))]
+    })
+    const { command } = ctx.editor
+    const read = (areaId: string, id: string) =>
+      command.getControlValue({ areaId, id })?.[0]?.value
+    expect(read('outer', 'choice')).toBe('A')
+    command.executeSetControlValue({ areaId: 'outer', value: 'B' })
+    expect(read('outer', 'choice')).toBe('B')
+    expect(read('inner', 'other')).toBe('A')
+    command.executeSetValue(command.getValue().data)
+    expect(read('outer', 'choice')).toBe('B')
+    expect(read('inner', 'other')).toBe('A')
+  })
+
   it('按区域和字段赋值只更新同时匹配的控件', () => {
     ctx = createTestEditor({
       data: ['A', 'B'].map(areaId => ({
