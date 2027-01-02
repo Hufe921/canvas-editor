@@ -283,6 +283,21 @@ describe('数值控件格式', () => {
     expect(getControl('cB').value).toBe('1235.5')
   })
 
+  it.each([{ prefix: '[[' }, { preText: '￥' }])(
+    '切换分隔符时保留带前缀或前文本的数值 %o',
+    extra => {
+      create([numberControl('c1', '1234', { thousandsSeparator: ',' }, extra)])
+      ctx.editor.command.executeSetControlProperties({
+        id: 'c1',
+        properties: { numberExclusiveOptions: { format: DE } }
+      })
+      expect(getControl('c1')).toMatchObject({
+        value: '1234',
+        innerText: '1.234'
+      })
+    }
+  )
+
   it('变更格式：已有值按新格式重排；解除格式还原为标准数值', () => {
     create([numberControl('c1', '1234.5', EN, { conceptId: 'n1' })])
     ctx.editor.command.executeSetControlProperties({

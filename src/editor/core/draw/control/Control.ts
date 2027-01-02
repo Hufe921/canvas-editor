@@ -1618,12 +1618,15 @@ export class Control {
     const valueList: IElement[] = []
     for (let index = startIndex + 1; index < elementList.length; index++) {
       const element = elementList[index]
+      if (element.controlId !== controlId) break
       if (
-        element.controlId !== controlId ||
-        element.controlComponent !== ControlComponent.VALUE
+        element.controlComponent === ControlComponent.PREFIX ||
+        element.controlComponent === ControlComponent.PRE_TEXT
       ) {
-        break
+        startIndex = index
+        continue
       }
+      if (element.controlComponent !== ControlComponent.VALUE) break
       // 含留痕删除元素时不处理
       if (isElementTraceDeleted(element)) return
       valueList.push(element)
